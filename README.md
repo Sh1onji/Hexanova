@@ -1,0 +1,120 @@
+
+
+# Credentials in web
+Admin - 
+director
+Admin@123
+
+User -
+traveler@hexanova.test 
+Traveler@123
+
+
+
+
+
+
+
+
+# Hexanova Agency - Customer & Director Portals (Tranche 4/5)
+
+Role-separated PHP + MySQL application. Customers (rows in `traveler`) and the Director (row in `admin`) sign in through separate portals.
+The database follows the team's **System Design paper v1.0 (Section C)** and the **Tranche 4 ERD**.
+
+## 1. Requirements
+- XAMPP (Apache + MySQL/MariaDB + PHP 8.1 or newer) - https://www.apachefriends.org
+- A browser.
+
+## 2. Local setup (XAMPP, Windows)
+1. Copy the whole project folder (e.g. `Hexanova`) into `C:\xampp\htdocs\`.
+2. In the XAMPP Control Panel **Start** both **Apache** and **MySQL**.
+3. Open http://localhost/phpmyadmin -> **Import** -> choose `database/schema.sql` -> **Import**. Then import `database/seed.sql` the same way.
+   (Command line: `mysql -u root < database/schema.sql` then `mysql -u root < database/seed.sql`.)
+4. Open http://localhost/Hexanova/login.php (customer) or http://localhost/Hexanova/admin/login.php (Director).
+
+> Open the site through `http://localhost/...`. Double-clicking a `.php` file will not run it.
+
+## 3. Database configuration
+Edit `includes/config.php` if your MySQL settings differ from the XAMPP defaults:
+
+| Setting | Default |
+|---|---|
+| `DB_HOST` | 127.0.0.1 |
+| `DB_NAME` | hexanova |
+| `DB_USER` | root |
+| `DB_PASS` | (empty) |
+
+`BASE_URL` (the project folder name under htdocs) is detected automatically.
+
+## 4. Test credentials
+| Role | Login | Password |
+|---|---|---|
+| Director / Admin (`admin` table) | username: `director` | `Admin@123` |
+| Customer (`traveler` table) | email: `traveler@hexanova.test` | `Traveler@123` |
+| Customer (`traveler` table) | email: `kazuha@hexanova.test` | `Traveler@123` |
+
+Seed data: 7 nations, 28 packages, 56 scheduled departures, 7 travelers, 6 bookings (with itemized lines), 11 passenger rows, 4 payments, 2 inquiries.
+Expected Total Revenue on the Director dashboard: **PHP 138,000.00**.
+
+## 5. Folder structure (new in Tranche 4)
+```
+database/schema.sql, seed.sql     SQL schema + sample data
+includes/config.php               DB + app settings
+includes/db.php                   PDO connection (prepared statements only)
+includes/security.php             e() escaping, CSRF, validators (PH mobile, names), helpers
+includes/auth.php                 session, login (traveler / admin tables), logout, role guard
+includes/kpi.php                  KPI queries (Total Revenue from payment)
+includes/layout.php               shared header/footer + menu arrays
+register.php  login.php  logout.php          customer account
+customer/dashboard.php                       customer home
+admin/login.php  logout.php  index.php       Director login + dashboard (Total Revenue)
+admin/passengers.php  passenger_edit.php  passenger_delete.php   passenger records (R/U/D)
+css/portal.css
+```
+
+## 6. Security measures (Tranche 4 requirement 4)
+- **Prepared statements only** - every query uses PDO placeholders with `ATTR_EMULATE_PREPARES = false`. No user value is ever concatenated into SQL. `LIKE` input is wildcard-escaped, `LIMIT/OFFSET` are bound integers, filters use whitelists that equal the ENUM values.
+- **Validation (server-side)** - rules from the design paper, Section A: name 2-60 chars (letters, spaces, `.` `-` `'`), valid email (max 100), Philippine mobile `09XXXXXXXXX` / `+639XXXXXXXXX`, ENUM whitelists, password strength.
+- **Output escaping** - every printed value goes through `e()` (`htmlspecialchars`, ENT_QUOTES, UTF-8).
+- **Passwords** - `password_hash()` (bcrypt); one generic error message; temporary lock after 5 failed attempts.
+- **Sessions** - HttpOnly + SameSite cookies, `session_regenerate_id` on login, 30-minute idle timeout, `require_role()` on every protected page.
+- **CSRF** - every POST form carries a token; deletes and logouts are POST-only.
+- **Card data** - the portals never store card numbers, expiry dates or CVV (design paper, Table 7).
+
+Known limit: the login lock is per browser session; production would track IP/account in the database.
+
+## 7. Business rules implemented (from the design paper)
+- **Total Revenue** = sum of `payment.amount` where `payment_status = 'paid'` (refunded / failed / pending excluded).
+- **Deleting a passenger** (admin) keeps the data consistent in one transaction: removes the `booking_traveler` row, lowers `booking.number_of_travelers`, recalculates `total_amount = rate_per_night x travelers x nights`, gives the slot back to `package_schedule.available_slots` (marks a `full` departure `open` again), and removes the `traveler` row if it was only a companion with no account and no other bookings. The lead booker cannot be deleted (cancel the booking instead). If the new total is lower than the amount already paid, a refund warning is shown.
+- **Registering** reuses an existing `traveler` row with the same email (design paper, workflow step 6): a companion listed on someone's booking can claim their record by setting a password.
+- Email and mobile are required for the lead booker and optional for other travelers. An account holder's email cannot be changed from the passenger page.
+
+## 8. For teammates - how to add your page
+```php
+<?php
+require_once __DIR__ . '/../includes/layout.php';   // loads db(), e(), csrf_*, auth
+$user = require_role('admin');                       // or 'customer'; $user['id'] = admin_id / traveler_id
+
+$stmt = db()->prepare('SELECT * FROM `package` WHERE nation_id = :n');   // ALWAYS prepared
+$stmt->execute([':n' => $nationId]);
+
+page_header('Packages', 'admin');                    // 'admin' or 'customer'
+echo e($row['package_name']);                        // ALWAYS escape output
+page_footer();
+```
+- Every `<form method="post">` needs `<?= csrf_field() ?>` and `csrf_check();` at the top of its POST handler.
+- Add your menu link in `nav_items()` in `includes/layout.php` (commented lines show where).
+- KPI cards: add `<article class="kpi">...</article>` inside `.kpis` in `admin/index.php`.
+- A booking (MJ) = one transaction: check `available_slots`, INSERT `booking` (lead = `current_user()['id']`), one `booking_traveler` per traveler (`passenger_status` = confirmed), reduce `available_slots` (set `full` at 0), INSERT `payment`. Table `package` must be written with backticks.
+- `package.package_status = 'inactive'` packages must be hidden from the customer catalog.
+
+## 9. Schema changes since the Tranche 2/3 design paper (for the Systems Analyst)
+| Change | Why |
+|---|---|
+| `traveler.password_hash` (nullable) | customer login; NULL for people who only appear on someone else's booking |
+| `booking.payment_deadline` | invoice payment countdown / deadline |
+| `package.package_status` (active / inactive) | lets the Director hide a package (FR-14) without deleting it |
+| `admin` stays a separate table | Director login is by username; customers and the Director never share a table |
+| **Proposed:** `booking_item` | itemized invoice lines (Tranche 4). Not in the ERD yet - agree as a team, or drop it |
+
+The paper's "Won't have: user accounts for travelers" is superseded by Tranche 4, and "online payment processing" remains out of scope (payment rows are records only).
