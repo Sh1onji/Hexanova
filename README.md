@@ -30,7 +30,10 @@ The database follows the team's **System Design paper v1.0 (Section C)** and the
 2. In the XAMPP Control Panel **Start** both **Apache** and **MySQL**.
 3. Open http://localhost/phpmyadmin -> **Import** -> choose `database/schema.sql` -> **Import**. Then import `database/seed.sql` the same way.
    (Command line: `mysql -u root < database/schema.sql` then `mysql -u root < database/seed.sql`.)
-4. Open http://localhost/Hexanova/login.php (customer) or http://localhost/Hexanova/admin/login.php (Director).
+4. **Feature update (packages, booking, slot inventory):** import `database/update_hexanova_features.sql` last. It is safe on a database that already has data and safe to run twice (see section 10).
+5. Open http://localhost/Hexanova/login.php (customer) or http://localhost/Hexanova/admin/login.php (Director).
+
+**Laragon:** put the folder in `C:\laragon\www\Hexanova`, start All, then import the three SQL files with HeidiSQL/phpMyAdmin (Laragon's MySQL root password is empty, so set `DB_PASS` to `''` in `includes/config.php`, or set env var `HX_DB_PASS`). Open http://localhost/Hexanova/ (or http://hexanova.test/ with Laragon's auto virtual host).
 
 > Open the site through `http://localhost/...`. Double-clicking a `.php` file will not run it.
 
@@ -118,3 +121,28 @@ page_footer();
 | **Proposed:** `booking_item` | itemized invoice lines (Tranche 4). Not in the ERD yet - agree as a team, or drop it |
 
 The paper's "Won't have: user accounts for travelers" is superseded by Tranche 4, and "online payment processing" remains out of scope (payment rows are records only).
+
+
+## 10. Package catalog, booking & slot inventory (feature update)
+| Page / file | What it does |
+|---|---|
+| `packages.php` | Public catalog read from the database. Filters: search, nation, price range (per person per night), availability (available / fully booked). Active packages only. |
+| `nation_packages.php` + `js/catalog.js` | The 7 `nations/*.html` pages now load their cards from the database through this endpoint (same card design), so price, availability and "inactive = hidden" always match the admin. |
+| `forms_payment.php` | Checkout (replaces the old JS-only mock; the old `.html` pages just redirect). Login required. Pick a departure, travelers, payment method; live itemized summary. Saved by `create_booking()`. |
+| `confirmation.php?ref=HXN-XXXXXX` | Invoice read from the database: customer, package, persons, price per person, subtotal, total, travelers, payment status. Owner only. |
+| `admin/packages.php` | All packages (also inactive; archived under a filter): price, capacity, total / occupied / remaining slots, status. Add, Edit, Slots, Activate/Deactivate, Delete. |
+| `admin/package_edit.php` | Create / edit a package (nation, name, description, price, slot capacity, status, picture). |
+| `admin/package_slots.php` | Departures of a package: add, close/reopen, delete (only if never booked). |
+| `admin/package_status.php`, `admin/package_delete.php` | POST-only handlers (CSRF). |
+| `includes/catalog.php`, `includes/inventory.php` | Shared queries, the card renderer, and ALL booking / inventory transactions. |
+
+**Slot model (unchanged from the design paper):** capacity per departure = `package.max_group_size`; `package_schedule.available_slots` is what is left; occupied = capacity - available = travelers on pending/confirmed bookings. `package_status` (active/inactive) is a separate switch from availability:
+active + slots left = bookable; active + no slots = visible as "Fully booked", not bookable; inactive = hidden from customers and refused by the booking code, but still managed in the admin and its bookings are kept.
+
+**Booking = one transaction.** The departure row is locked (`FOR UPDATE`), the package must be active, the slots are checked, then booking + booking_traveler rows + `booking_item` line + pending `payment` row are written and the slots are taken (`available_slots >= n` guard, UNSIGNED column). Any failure rolls everything back, so a failed booking never reduces inventory. Prices come from `package.rate_per_night x nights x travelers` in the database; nothing numeric from the browser is trusted. The invoice reference is `booking.booking_reference` (`HXN-` + 6 characters, UNIQUE). A single-use form token (plus redirect-after-post) prevents duplicate submissions.
+
+**Payments:** there is no payment gateway (out of scope). A new booking is `pending` with a `pending` payment row, so it does not count as revenue until its payment is marked paid. Card inputs on the checkout have no `name` attribute and are never sent to the server.
+
+**Deleting a package:** never booked -> really deleted (with its empty departures). Any booking history -> **archived** (`package.deleted_at` set, status inactive): hidden from customers and the default admin list, bookings/payments/passengers untouched. Use the Archived filter to Restore.
+
+**New columns:** `package.image_path` (card picture) and `package.deleted_at` (archive marker). Prices in the old hardcoded nation pages differed from the database in places; the database prices are now the only prices.

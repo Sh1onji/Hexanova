@@ -116,3 +116,26 @@ body { min-height:100vh; }
   .checkout { padding-top:20px; }
   .check, .receipt .ref strong, .total strong { color:#000; }
 }
+
+/* ===== booking form additions (forms_payment.php / confirmation.php) ===== */
+.field select { width:100%; padding:11px 12px; border-radius:6px; border:1px solid rgba(255,255,255,.25);
+                background:var(--field); color:#fff; font-size:14px; }
+.field select:focus { outline:2px solid var(--accent-soft); border-color:transparent; }
+.field input[readonly] { opacity:.65; cursor:not-allowed; }
+.muted-s { font-size:11px; opacity:.6; }
+.sum-title { font-size:14px; letter-spacing:1px; text-transform:uppercase; opacity:.8; margin-top:16px; font-weight:normal; }
+.methods.departures { grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); }
+.methods.departures label small { opacity:.75; font-size:12px; }
+.companions .comp { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:14px; }
+.pay-btn:disabled { opacity:.6; cursor:wait; }
+.inv-title { font-size:18px; margin:26px 0 10px; text-align:left; }
+.table-scroll { overflow-x:auto; }
+.invoice { width:100%; border-collapse:collapse; font-size:14px; text-align:left; }
+.invoice th, .invoice td { padding:10px 8px; border-bottom:1px solid rgba(255,255,255,.12); }
+.invoice th { font-size:12px; letter-spacing:1px; text-transform:uppercase; opacity:.8; font-weight:normal; }
+.invoice .num { text-align:right; white-space:nowrap; }
+.invoice tfoot td { border-bottom:none; font-weight:bold; }
+.status-pill { padding:2px 12px; border-radius:20px; font-size:12px; background:#444; }
+.status-pending { background:#9a6b00; } .status-confirmed, .status-completed { background:#1f7a4d; } .status-cancelled { background:#8f1d1d; }
+@media (max-width:800px) { .companions .comp { grid-template-columns:1fr; } }
+@media print { .invoice th, .invoice td { color:#000; border-color:#999; } .status-pill { color:#000; background:none; border:1px solid #999; } }

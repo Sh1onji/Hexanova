@@ -1,0 +1,46 @@
+/* Customer-facing PHP pages (packages.php, forms_payment.php, confirmation.php).
+   Loaded after style.css. Same palette as the rest of the site (purple #7f5af0 / #1a2747 fields). */
+.catalog { max-width: 1200px; margin: 0 auto; padding: 130px 24px 60px; }
+.catalog-head { text-align: center; margin-bottom: 22px; }
+.catalog-head h1 { font-size: clamp(32px, 4vw, 50px); }
+.catalog-sub { opacity: 0.85; margin-top: 8px; font-size: 14px; }
+
+.catalog .package-box { margin: 20px 0; padding: 0; }
+
+/* filter bar */
+.catalog-filters {
+  display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end;
+  background: rgba(17, 13, 75, 0.6); border: 1px solid #7f5af0; border-radius: 12px;
+  padding: 18px; backdrop-filter: blur(6px);
+}
+.cf-field { display: flex; flex-direction: column; gap: 6px; min-width: 150px; }
+.cf-grow { flex: 1 1 220px; }
+.cf-field label { font-size: 12px; letter-spacing: 1px; opacity: 0.85; }
+.cf-field input, .cf-field select {
+  width: 100%; padding: 10px 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.25);
+  background: #1a2747; color: #fff; font-size: 14px;
+}
+.cf-field input:focus, .cf-field select:focus { outline: 2px solid #a99bff; border-color: transparent; }
+.cf-range { display: flex; align-items: center; gap: 6px; }
+.cf-range input { min-width: 0; width: 100px; }
+.cf-actions { display: flex; align-items: center; gap: 14px; padding-bottom: 2px; }
+.cf-actions button { padding: 10px 26px; font-size: 14px; background: #7f5af0; border-color: #7f5af0; }
+.cf-actions button:hover { background: #a99bff; color: #111; }
+.cf-clear { color: #ccc; font-size: 13px; }
+.catalog-count { margin: 16px 2px 0; font-size: 13px; opacity: 0.85; }
+
+/* messages (flash / errors) */
+.alert { padding: 11px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 14px; }
+.alert-error { background: rgba(255, 80, 80, 0.2); border: 1px solid #ff6b6b; }
+.alert-ok { background: rgba(80, 200, 120, 0.2); border: 1px solid #4cd18a; }
+
+/* pagination (same look as the portal pager) */
+.pager { display: flex; gap: 16px; align-items: center; justify-content: center; margin-top: 18px; font-size: 13px; }
+.pager a { color: #c9b8ff; }
+
+@media (max-width: 760px) {
+  .catalog { padding: 150px 16px 40px; }
+  .catalog-filters { flex-direction: column; align-items: stretch; }
+  .cf-range input { width: 100%; }
+  .cf-actions { justify-content: space-between; }
+}

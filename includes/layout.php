@@ -11,13 +11,13 @@ function nav_items(string $portal): array
             ['Dashboard',  '/admin/index.php'],
             ['Passengers', '/admin/passengers.php'],
             // ['Bookings', '/admin/bookings.php'],   // Ian
-            // ['Packages', '/admin/packages.php'],   // MJ
+            ['Packages',   '/admin/packages.php'],
         ];
     }
     if ($portal === 'customer') {
         return [
             ['Dashboard', '/customer/dashboard.php'],
-            // ['Packages',    '/customer/packages.php'],   // MJ
+            ['Packages',  '/packages.php'],
             // ['My Bookings', '/customer/bookings.php'],   // Ian
         ];
     }
@@ -87,4 +87,79 @@ function pagination(int $page, int $pages, array $query): void
         echo '<a href="?' . e(http_build_query($query + ['page' => $page + 1])) . '">Next &raquo;</a>';
     }
     echo '</div>';
+}
+
+/**
+ * Header for the customer-facing PHP pages that use the public site look (css/style.css, like index.html and
+ * forms_payment.html used to): packages.php, forms_payment.php, confirmation.php.
+ * $css = extra stylesheets (file names inside /css), $nation = optional nation slug for css/checkout.css colours.
+ */
+function site_header(string $title, array $css = [], string $nation = ''): void
+{
+    $user = current_user();
+    ?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= e($title) ?> | Hexanova Agency</title>
+    <link rel="stylesheet" href="<?= e(BASE_URL) ?>/css/style.css">
+    <?php foreach ($css as $file): ?>
+    <link rel="stylesheet" href="<?= e(BASE_URL) ?>/css/<?= e($file) ?>">
+    <?php endforeach; ?>
+    <link rel="icon" href="<?= e(BASE_URL) ?>/images/Compass.webp">
+</head>
+<body<?= $nation !== '' ? ' data-nation="' . e($nation) . '"' : '' ?>>
+<header>
+    <a href="<?= e(BASE_URL) ?>/index.html" class="homepage-link"><img id="Inazuma" src="<?= e(BASE_URL) ?>/images/Compass.webp" width="50" alt="Logo"></a>
+    <b id="top"><a href="<?= e(BASE_URL) ?>/index.html" class="homepage-link">Hexanova Agency</a></b>
+    <div class="nav-right">
+        <a href="<?= e(BASE_URL) ?>/index.html" class="linkpage">Home</a>
+        <a href="<?= e(BASE_URL) ?>/index.html#nations" class="linkpage">Nations</a>
+        <a href="<?= e(BASE_URL) ?>/packages.php" class="linkpage">Packages</a>
+        <a href="<?= e(BASE_URL) ?>/about.html" class="linkpage">About</a>
+        <a href="<?= e(BASE_URL) ?>/inquire.html" class="linkpage">Inquire</a>
+        <?php if ($user && $user['role'] === 'customer'): ?>
+            <a href="<?= e(BASE_URL) ?>/customer/dashboard.php" class="linkpage">My Account</a>
+        <?php elseif (!$user): ?>
+            <a href="<?= e(BASE_URL) ?>/login.php" class="linkpage">Log in</a>
+        <?php endif; ?>
+    </div>
+</header>
+<?php
+}
+
+function site_footer(): void
+{
+    ?>
+<footer>
+    <div class="foot-left">
+        <img src="<?= e(BASE_URL) ?>/images/Compass.webp" alt="logo">
+        <span>Teyvat Travel Agency</span>
+    </div>
+    <nav class="foot-nav" aria-label="Main navigation">
+        <a href="<?= e(BASE_URL) ?>/index.html">Home</a>
+        <a href="<?= e(BASE_URL) ?>/index.html#nations">Nations</a>
+        <a href="<?= e(BASE_URL) ?>/packages.php">Packages</a>
+        <a href="<?= e(BASE_URL) ?>/about.html">About</a>
+    </nav>
+    <nav class="foot-socials" aria-label="Social media">
+        <a href="https://discord.com/">Discord</a>
+        <a href="https://twitter.com/">Twitter</a>
+        <a href="https://www.instagram.com/">Instagram</a>
+        <a href="https://www.youtube.com/">YouTube</a>
+    </nav>
+</footer>
+</body>
+</html>
+<?php
+}
+
+/** Flash messages for the public-site pages (portal pages print them inside page_header()). */
+function site_flash(): void
+{
+    foreach (flash_take() as $f) {
+        echo '<div class="alert ' . ($f['type'] === 'error' ? 'alert-error' : 'alert-ok') . '" role="alert">' . e($f['message']) . '</div>';
+    }
 }

@@ -16,7 +16,10 @@ if (is_post()) {
     } else {
         $error = auth_login($email, $password, 'customer');
         if ($error === null) {
-            redirect('/customer/dashboard.php');
+            // came here from "Order Now"? go back to that checkout. Only the fixed path set by forms_payment.php is accepted.
+            $next = $_SESSION['after_login'] ?? '';
+            unset($_SESSION['after_login']);
+            redirect(is_string($next) && preg_match('#^/forms_payment\.php\?package_id=\d+$#', $next) ? $next : '/customer/dashboard.php');
         }
     }
 }

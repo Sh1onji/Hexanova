@@ -7,6 +7,7 @@ $revenue     = total_revenue();
 $outstanding = outstanding_amount();
 $paidCount   = paid_payment_count();
 $months      = revenue_by_month(6);
+$pk          = package_kpis();
 
 page_header('Director Dashboard', 'admin');
 ?>
@@ -14,7 +15,11 @@ page_header('Director Dashboard', 'admin');
 
 <section class="kpis">
     <!-- Ian: Total Bookings + Pending/Confirmed cards go here (same <article class="kpi"> markup) -->
-    <!-- MJ:  Active Packages card goes here -->
+    <article class="kpi">
+        <span class="kpi-label">Active Packages</span>
+        <strong class="kpi-value"><?= (int) $pk['active'] ?></strong>
+        <span class="kpi-note"><?= (int) $pk['bookable'] ?> bookable &middot; <?= (int) $pk['fully_booked'] ?> fully booked &middot; <?= (int) $pk['inactive'] ?> inactive (<a href="packages.php">manage</a>)</span>
+    </article>
     <article class="kpi kpi-accent">
         <span class="kpi-label">Total Revenue</span>
         <strong class="kpi-value"><?= e(peso($revenue)) ?></strong>

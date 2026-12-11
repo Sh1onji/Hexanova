@@ -1,123 +1,109 @@
+/* Checkout page (forms_payment.php). Everything here is DISPLAY ONLY: the live itemized summary helps the customer,
+   but the server recalculates price, nights and slots from the database when the form is submitted. */
 const $ = id => document.getElementById(id);
-const peso = n => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 }).format(n);
-const toISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const prettyDate = v => v ? new Date(v + 'T00:00').toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' }) : '—';
+const peso = n => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(n);
 
-/* ---------- selection: URL first, then copy saved by order.js ---------- */
-let saved = {};
-try { saved = JSON.parse(sessionStorage.getItem('teyvatOrder')) || {}; } catch (e) {}
-const q = new URLSearchParams(location.search);
-const get = k => q.get(k) || saved[k] || '';
+const form = $('booking-form');
+if (form) {
+  const rate = parseFloat($('summary').dataset.rate) || 0;
+  const trav = $('travelers');
+  const deps = [...document.querySelectorAll('input[name="schedule_id"]')];
+  const companions = $('companions');
+  const types = ['adult', 'child', 'infant'];
+  const maxTravelers = parseInt(trav.max, 10) || 1;
 
-const nation = get('nation') || 'Not selected';
-const pkg    = get('package') || 'Not selected';
-const theme  = get('theme').replace(/[^a-z]/g, '');
-const img    = get('img');
-const rate   = window.PACKAGES[pkg.toLowerCase()] ?? window.DEFAULT_RATE;
+  const currentDep = () => deps.find(r => r.checked);
 
-$('package-name').textContent = pkg;       // textContent: URL values can't inject HTML
-$('nation-name').textContent  = nation;
-$('f-nation').value  = nation;
-$('f-package').value = pkg;
-$('s-rate').textContent = peso(rate);
-if (theme) document.body.dataset.nation = theme;
-
-const imgEl = $('summary-img');
-if (img.startsWith('../images/') && !img.includes('..', 3)) { imgEl.src = img.replace('../', ''); imgEl.alt = pkg; }
-else imgEl.remove();
-
-if (!get('package')) $('no-package').hidden = false;
-
-/* ---------- reviews ---------- */
-const reviews = window.REVIEWS[nation.toLowerCase()];
-if (reviews) {
-  const avg = reviews.reduce((s, r) => s + r.rating, 0) / reviews.length;
-  const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
-  $('rating-line').textContent = `★ ${avg.toFixed(1)} · ${reviews.length} traveler reviews`;
-  $('rev-nation').textContent = nation;
-  reviews.forEach(r => {
-    const card = document.createElement('article');
-    card.className = 'review';
-    const s = document.createElement('div'); s.className = 'stars'; s.textContent = stars(r.rating);
-    const t = document.createElement('p');   t.textContent = '“' + r.text + '”';
-    const n = document.createElement('span'); n.textContent = '— ' + r.name;
-    card.append(s, t, n);
-    $('review-grid').append(card);
-  });
-  $('reviews').hidden = false;
-}
-
-/* ---------- dates, travelers, live price ---------- */
-const dep = $('departure_date'), ret = $('return_date'), trav = $('travelers');
-dep.min = toISO(new Date());
-
-function nightsBetween() {
-  if (!dep.value || !ret.value) return 0;
-  return Math.max(0, Math.round((new Date(ret.value + 'T00:00') - new Date(dep.value + 'T00:00')) / 864e5));
-}
-function updateSummary() {
-  const nights = nightsBetween();
-  const total  = rate * +trav.value * nights;
-  $('s-dep').textContent    = prettyDate(dep.value);
-  $('s-ret').textContent    = prettyDate(ret.value);
-  $('s-nights').textContent = nights ? `${nights} night${nights > 1 ? 's' : ''}` : '—';
-  $('s-trav').textContent   = trav.value;
-  $('s-total').textContent  = peso(total);
-  $('f-total').value = total;
-}
-dep.addEventListener('change', () => {
-  if (dep.value) {
-    const next = new Date(dep.value + 'T00:00'); next.setDate(next.getDate() + 1);
-    ret.min = toISO(next);                       // return must be after departure
-    if (ret.value && ret.value < ret.min) ret.value = '';
+  function updateSummary() {
+    const d = currentDep();
+    const n = Math.min(maxTravelers, Math.max(1, parseInt(trav.value, 10) || 1));
+    const nights = d ? +d.dataset.nights : 0;
+    const unit = rate * nights;
+    $('s-name').textContent  = $('full_name').value.trim() || '—';
+    $('s-phone').textContent = $('phone').value.trim() || '—';
+    if (d) {
+      $('s-dep').textContent = d.dataset.dep;
+      $('s-ret').textContent = d.dataset.ret;
+      $('s-nights').textContent = `${nights} night${nights === 1 ? '' : 's'}`;
+    }
+    $('s-trav').textContent  = n;
+    $('s-unit').textContent  = peso(unit);
+    $('s-sub').textContent   = peso(unit * n);
+    $('s-total').textContent = peso(unit * n);
   }
-  updateSummary();
-});
-ret.addEventListener('change', updateSummary);
-document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
-  trav.value = Math.min(10, Math.max(1, +trav.value + +b.dataset.step));
-  updateSummary();
-}));
-updateSummary();
 
-/* ---------- payment method tabs ---------- */
-const cardFields = $('card-fields');
-document.querySelectorAll('input[name="method"]').forEach(r => r.addEventListener('change', () => {
-  if (!r.checked) return;
-  const isCard = r.value === 'Card';
-  cardFields.hidden = !isCard;
-    cardFields.querySelectorAll('input').forEach(i => { i.required = isCard; i.disabled = !isCard; });
-}));
+  /* the chosen departure limits how many travelers can be added */
+  function applySlotLimit() {
+    const d = currentDep();
+    const cap = d ? Math.min(maxTravelers, +d.dataset.slots) : maxTravelers;
+    trav.max = cap;
+    if (+trav.value > cap) trav.value = cap;
+    $('slots-note').textContent = d ? `${d.dataset.slots} slot${d.dataset.slots === '1' ? '' : 's'} left on this departure (max ${cap} per booking).` : '';
+  }
 
+  /* one name + type field for every traveler besides the lead booker (kept when the count changes) */
+  function syncCompanions() {
+    const need = Math.max(0, (parseInt(trav.value, 10) || 1) - 1);
+    let have = companions.querySelectorAll('.comp').length;
+    while (have > need) { companions.lastElementChild.remove(); have--; }
+    while (have < need) {
+      const i = have++;
+      const wrap = document.createElement('div'); wrap.className = 'comp';
+      const f1 = document.createElement('div'); f1.className = 'field';
+      const l1 = document.createElement('label'); l1.htmlFor = `comp-name-${i}`; l1.textContent = `Traveler ${i + 2} full name`;
+      const in1 = document.createElement('input'); Object.assign(in1, { type: 'text', id: `comp-name-${i}`, name: `companions[${i}][name]`, minLength: 2, maxLength: 60, required: true });
+      f1.append(l1, in1);
+      const f2 = document.createElement('div'); f2.className = 'field';
+      const l2 = document.createElement('label'); l2.htmlFor = `comp-type-${i}`; l2.textContent = 'Type';
+      const sel = document.createElement('select'); sel.id = `comp-type-${i}`; sel.name = `companions[${i}][type]`;
+      types.forEach(t => { const o = document.createElement('option'); o.value = t; o.textContent = t[0].toUpperCase() + t.slice(1); sel.append(o); });
+      f2.append(l2, sel);
+      wrap.append(f1, f2); companions.append(wrap);
+    }
+  }
 
+  function refresh() { applySlotLimit(); syncCompanions(); updateSummary(); }
 
+  document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+    trav.value = Math.min(+trav.max, Math.max(1, (parseInt(trav.value, 10) || 1) + +b.dataset.step));
+    refresh();
+  }));
+  trav.addEventListener('input', refresh);
+  trav.addEventListener('change', () => { trav.value = Math.min(+trav.max, Math.max(1, parseInt(trav.value, 10) || 1)); refresh(); });
+  deps.forEach(r => r.addEventListener('change', refresh));
+  ['full_name', 'phone'].forEach(id => $(id).addEventListener('input', updateSummary));
+  refresh();
 
-/* ---------- input formatting ---------- */
-$('card_number').addEventListener('input', e => {
-  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
-});
-$('expiry_date').addEventListener('input', e => {
-  const v = e.target.value.replace(/\D/g, '').slice(0, 4);
-  e.target.value = v.length > 2 ? v.slice(0, 2) + '/' + v.slice(2) : v;
-});
-$('cvv').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+  /* payment method: card inputs are optional, never submitted (they have no name) */
+  const cardFields = $('card-fields');
+  const syncMethod = () => { cardFields.hidden = !$('m-card').checked; };
+  document.querySelectorAll('input[name="method"]').forEach(r => r.addEventListener('change', syncMethod));
+  syncMethod();
 
-/* ---------- submit -> confirmation page ---------- */
-$('booking-form').addEventListener('submit', e => {
-  e.preventDefault();
-  if (!get('package')) { $('no-package').hidden = false; window.scrollTo(0, 0); return; }
-  const nights = nightsBetween();
-  const ref = 'HXN-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+  $('card_number').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim(); });
+  $('expiry_date').addEventListener('input', e => {
+    const v = e.target.value.replace(/\D/g, '').slice(0, 4);
+    e.target.value = v.length > 2 ? v.slice(0, 2) + '/' + v.slice(2) : v;
+  });
+  $('cvv').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
 
-  // Card details are deliberately NOT stored anywhere.
-  const booking = {
-    ref, nation, package: pkg, theme, img: imgEl.isConnected ? img : '',
-    name: $('name').value.trim(), email: $('email').value.trim(), phone: $('phone').value.trim(),
-    departure: dep.value, return: ret.value, nights, travelers: +trav.value, rate,
-    total: rate * +trav.value * nights,
-    method: document.querySelector('input[name="method"]:checked').value,
-    createdAt: new Date().toISOString()
-  };
-  try { sessionStorage.setItem('teyvatBooking', JSON.stringify(booking)); sessionStorage.removeItem('teyvatOrder'); } catch (err) {}
-  location.href = 'confirmation.html';
-});
+  /* prevent duplicate submissions: lock the button after the first valid submit (the server token is the real guard) */
+  const payBtn = $('pay-btn');
+  form.addEventListener('submit', () => { payBtn.disabled = true; payBtn.textContent = 'Saving your booking…'; });
+  window.addEventListener('pageshow', e => { if (e.persisted) { payBtn.disabled = false; payBtn.textContent = 'Confirm Booking'; } });
+
+  /* reviews (sample text from js/packages.js) */
+  const reviews = (window.REVIEWS || {})[document.body.dataset.nation || ''];
+  if (reviews) {
+    const avg = reviews.reduce((s, r) => s + r.rating, 0) / reviews.length;
+    $('rating-line').textContent = `★ ${avg.toFixed(1)} · ${reviews.length} traveler reviews`;
+    reviews.forEach(r => {
+      const card = document.createElement('article'); card.className = 'review';
+      const s = document.createElement('div'); s.className = 'stars'; s.textContent = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
+      const t = document.createElement('p'); t.textContent = '“' + r.text + '”';
+      const n = document.createElement('span'); n.textContent = '— ' + r.name;
+      card.append(s, t, n); $('review-grid').append(card);
+    });
+    $('reviews').hidden = false;
+  }
+}

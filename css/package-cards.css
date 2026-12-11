@@ -161,3 +161,89 @@
     height: 100%;
   }
 }
+
+/* ============================================
+   Availability (DB-driven cards): badge, slots, sold-out state
+   ============================================ */
+.package-box .pk-card .pk-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.package-box .pk-card .pk-badge {
+  font-style: normal;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 20px;
+  color: #fff;
+}
+
+.package-box .pk-card .pk-badge-ok   { background: rgba(31, 122, 77, 0.9); }
+.package-box .pk-card .pk-badge-full { background: rgba(143, 29, 29, 0.92); }
+.package-box .pk-card .pk-badge-none { background: rgba(90, 90, 110, 0.92); }
+
+.package-box .pk-card .pk-slots {
+  font-weight: normal;
+  font-size: 13px;
+  color: #fff;
+}
+
+.package-box .pk-card .pk-slots-low { color: #ffd76a; }
+
+.package-box .pk-card .pk-next {
+  flex-basis: 100%;
+  font-size: 11px;
+  opacity: 0.75;
+  color: #fff;
+}
+
+/* sold out / not open: still visible, picture dimmed, button disabled */
+.package-box .pk-card.pk-full img,
+.package-box .pk-card.pk-none img {
+  filter: grayscale(0.85) brightness(0.7);
+}
+
+.package-box .pk-card.pk-full:hover,
+.package-box .pk-card.pk-none:hover {
+  transform: none;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.package-box .pk-card .order-button.is-disabled {
+  display: block;
+  background: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.7);
+  border: 1px dashed rgba(255, 255, 255, 0.4);
+  font-size: 14px;
+  opacity: 1;
+  cursor: not-allowed;
+  filter: none;
+}
+
+.package-box .pk-card .order-button.is-disabled::after { content: none; }
+
+/* package without a picture */
+.package-box .pk-card.pk-noimg {
+  background: linear-gradient(145deg, rgba(var(--overlay), 1), #1a2747);
+}
+
+.package-box .pk-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 30px 10px;
+  color: #fff;
+}
+
+.package-box .pk-empty a { color: var(--accent); }
+
+.package-more {
+  text-align: center;
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.package-more a { color: var(--accent); }

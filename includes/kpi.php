@@ -39,3 +39,24 @@ function revenue_by_month(int $months = 6): array
     $stmt->execute();
     return $stmt->fetchAll();
 }
+
+/**
+ * ACTIVE PACKAGES KPI. 'active' = package_status 'active' and not archived (what customers can see).
+ * 'bookable' = active AND at least one upcoming open departure with free slots; 'fully_booked' = active but none;
+ * 'inactive' = switched off by the Director (still managed in the admin, hidden from customers). Archived packages are not counted.
+ */
+function package_kpis(): array
+{
+    $row = db()->query(
+        "SELECT SUM(pk.package_status = 'active')   AS active,
+                SUM(pk.package_status = 'inactive') AS inactive,
+                SUM(pk.package_status = 'active' AND COALESCE(av.slots_left, 0) > 0)  AS bookable,
+                SUM(pk.package_status = 'active' AND COALESCE(av.slots_left, 0) = 0)  AS fully_booked
+           FROM `package` pk
+           LEFT JOIN (SELECT package_id, SUM(CASE WHEN schedule_status = 'open' THEN available_slots ELSE 0 END) AS slots_left
+                        FROM package_schedule WHERE departure_date >= CURDATE() AND schedule_status IN ('open', 'full')
+                       GROUP BY package_id) av ON av.package_id = pk.package_id
+          WHERE pk.deleted_at IS NULL"
+    )->fetch();
+    return array_map('intval', $row ?: ['active' => 0, 'inactive' => 0, 'bookable' => 0, 'fully_booked' => 0]);
+}

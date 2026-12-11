@@ -20,9 +20,11 @@ CREATE TABLE `package` (
     nation_id      INT NOT NULL,
     package_name   VARCHAR(100) NOT NULL,
     description    TEXT NOT NULL,
+    image_path     VARCHAR(255) NULL,                            -- card picture, relative to the project root (e.g. images/Liyue_Harbour.png)
     rate_per_night DECIMAL(10,2) NOT NULL,                       -- per person, per night (PHP)
     max_group_size TINYINT UNSIGNED NOT NULL,
     package_status ENUM('active','inactive') NOT NULL DEFAULT 'active',   -- ERD: inactive packages are hidden from the site
+    deleted_at     DATETIME NULL,                                -- set = archived: a package with booking history is archived, never hard-deleted
     CONSTRAINT fk_package_nation FOREIGN KEY (nation_id) REFERENCES nation(nation_id)
 ) ENGINE=InnoDB;
 
@@ -111,5 +113,6 @@ CREATE TABLE booking_item (
 ) ENGINE=InnoDB;
 
 CREATE INDEX idx_traveler_name  ON traveler(full_name);
+CREATE INDEX idx_package_catalog ON `package`(package_status, deleted_at, nation_id);
 CREATE INDEX idx_booking_status ON booking(booking_status);
 CREATE INDEX idx_payment_status ON payment(payment_status);

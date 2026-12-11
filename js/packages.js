@@ -1,6 +1,5 @@
-// EDIT THIS FILE to change prices and reviews. Keys are the package names
-// exactly as written in the <strong> tag of each nation page, in lowercase.
-// Prices are PHP per person, per night (PLACEHOLDER VALUES).
+// Prices now live in the database (package.rate_per_night, edited in the admin Packages page); the PACKAGES table below is no longer read.
+// REVIEWS (sample text) are still used by the checkout page. Keys are nation slugs in lowercase.
 window.DEFAULT_RATE = 5000;
 window.PACKAGES = {
   // Fontaine
