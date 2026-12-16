@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/../includes/layout.php';
 require_once __DIR__ . '/../includes/kpi.php';
+require_once __DIR__ . '/../includes/booking_helpers.php';
 require_role('admin');
 
 $revenue     = total_revenue();
@@ -8,13 +9,28 @@ $outstanding = outstanding_amount();
 $paidCount   = paid_payment_count();
 $months      = revenue_by_month(6);
 $pk          = package_kpis();
+$bk          = booking_kpis();
 
 page_header('Director Dashboard', 'admin');
 ?>
 <h1>Director Dashboard</h1>
 
 <section class="kpis">
-    <!-- Ian: Total Bookings + Pending/Confirmed cards go here (same <article class="kpi"> markup) -->
+    <article class="kpi">
+        <span class="kpi-label">Total Bookings</span>
+        <strong class="kpi-value"><?= (int) $bk['total'] ?></strong>
+        <span class="kpi-note"><?= (int) $bk['completed'] ?> completed &middot; <?= (int) $bk['cancelled'] ?> cancelled (<a href="bookings.php">view all</a>)</span>
+    </article>
+    <article class="kpi">
+        <span class="kpi-label">Pending Bookings</span>
+        <strong class="kpi-value"><?= (int) $bk['pending'] ?></strong>
+        <span class="kpi-note">Awaiting payment/confirmation (<a href="bookings.php?status=pending">view</a>)</span>
+    </article>
+    <article class="kpi">
+        <span class="kpi-label">Confirmed Bookings</span>
+        <strong class="kpi-value"><?= (int) $bk['confirmed'] ?></strong>
+        <span class="kpi-note">Upcoming trips that are confirmed (<a href="bookings.php?status=confirmed">view</a>)</span>
+    </article>
     <article class="kpi">
         <span class="kpi-label">Active Packages</span>
         <strong class="kpi-value"><?= (int) $pk['active'] ?></strong>

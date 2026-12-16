@@ -7,7 +7,7 @@ define('DB_HOST', getenv('HX_DB_HOST') ?: '127.0.0.1');
 define('DB_PORT', getenv('HX_DB_PORT') ?: '3306');
 define('DB_NAME', getenv('HX_DB_NAME') ?: 'hexanova');
 define('DB_USER', getenv('HX_DB_USER') ?: 'root');
-define('DB_PASS', getenv('HX_DB_PASS') !== false ? getenv('HX_DB_PASS') : '1234');
+define('DB_PASS', getenv('HX_DB_PASS') !== false ? getenv('HX_DB_PASS') : '');
 
 define('SESSION_IDLE_SECONDS', 1800);   // auto-logout after 30 min of inactivity
 define('MAX_LOGIN_FAILS', 5);           // failed attempts before a temporary lock
