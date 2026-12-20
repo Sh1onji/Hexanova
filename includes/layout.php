@@ -11,6 +11,7 @@ function nav_items(string $portal): array
             ['Dashboard',  '/admin/index.php'],
             ['Bookings',   '/admin/bookings.php'],
             ['Passengers', '/admin/passengers.php'],
+            ['Inquiries', '/admin/inquiries.php'],
             ['Packages',   '/admin/packages.php'],
             ['Inquiries',  '/admin/inquiries.php'],
             ['Comments',   '/admin/comments.php'],
