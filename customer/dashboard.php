@@ -19,7 +19,7 @@ $stmt->execute([':uid' => $user['id']]);
 $bookings = $stmt->fetchAll();
 $today = date('Y-m-d');
 
-page_header('My Dashboard', 'customer');
+page_header('My Dashboard', 'customer', true);
 ?>
 <section class="card">
     <h1>Hello, <?= e($user['name']) ?>!</h1>

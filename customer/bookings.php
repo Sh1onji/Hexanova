@@ -2,6 +2,7 @@
 /** My Bookings: the logged-in customer's own bookings with search, status filter and countdown/deadline. */
 require_once __DIR__ . '/../includes/layout.php';
 require_once __DIR__ . '/../includes/booking_helpers.php';
+require_once __DIR__ . '/../includes/catalog.php';
 require_role('customer');
 
 $me     = my_traveler_id();
@@ -33,7 +34,7 @@ $stmt = db()->prepare(
 $stmt->execute($params);
 $rows = $stmt->fetchAll();
 
-page_header('My Bookings', 'customer');
+page_header('My Bookings', 'customer', true);
 ?>
 <h1>My Bookings</h1>
 

@@ -19,7 +19,7 @@ if (is_post()) {
             // came here from "Order Now"? go back to that checkout. Only the fixed path set by forms_payment.php is accepted.
             $next = $_SESSION['after_login'] ?? '';
             unset($_SESSION['after_login']);
-            redirect(is_string($next) && preg_match('#^/forms_payment\.php\?package_id=\d+$#', $next) ? $next : '/customer/dashboard.php');
+            redirect(is_string($next) && preg_match('#^(/forms_payment\.php\?package_id=\d+|/inquire\.php)$#', $next) ? $next : '/customer/dashboard.php');
         }
     }
 }

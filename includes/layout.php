@@ -2,7 +2,7 @@
 require_once __DIR__ . '/auth.php';
 
 /** Menu links per portal. */
-function nav_items(string $portal): array
+function nav_items(string $portal, bool $hidePackages = false): array
 {
     if ($portal === 'admin') {
         return [
@@ -14,17 +14,20 @@ function nav_items(string $portal): array
         ];
     }
     if ($portal === 'customer') {
-        return [
+        $items = [
             ['Dashboard', '/customer/dashboard.php'],
-            ['Packages',  '/packages.php'],
             ['My Bookings', '/customer/bookings.php'],
             ['Inquiries', '/customer/inquiries.php'],
         ];
+        if (!$hidePackages) {
+            array_splice($items, 1, 0, [['Packages', '/packages.php']]);
+        }
+        return $items;
     }
     return [['Home', '/index.html'], ['Nations', '/index.html#nations']];
 }
 
-function page_header(string $title, string $portal = 'public'): void
+function page_header(string $title, string $portal = 'public', bool $hidePackages = false): void
 {
     $user = current_user();
     ?>
@@ -44,7 +47,7 @@ function page_header(string $title, string $portal = 'public'): void
         <span>Hexanova Agency<?= $portal === 'admin' ? ' <em>Director</em>' : '' ?></span>
     </a>
     <nav>
-        <?php foreach (nav_items($portal) as [$label, $href]): ?>
+        <?php foreach (nav_items($portal, $hidePackages) as [$label, $href]): ?>
             <a href="<?= e(BASE_URL . $href) ?>"><?= e($label) ?></a>
         <?php endforeach; ?>
         <?php if ($user): ?>
@@ -90,7 +93,7 @@ function pagination(int $page, int $pages, array $query): void
 }
 
 /** Render the public-site header. */
-function site_header(string $title, array $css = [], string $nation = ''): void
+function site_header(string $title, array $css = [], string $nation = '', bool $hideAbout = false): void
 {
     $user = current_user();
     ?>
@@ -114,7 +117,7 @@ function site_header(string $title, array $css = [], string $nation = ''): void
         <a href="<?= e(BASE_URL) ?>/index.html" class="linkpage">Home</a>
         <a href="<?= e(BASE_URL) ?>/index.html#nations" class="linkpage">Nations</a>
         <a href="<?= e(BASE_URL) ?>/packages.php" class="linkpage">Packages</a>
-        <a href="<?= e(BASE_URL) ?>/about.html" class="linkpage">About</a>
+        <?php if (!$hideAbout): ?><a href="<?= e(BASE_URL) ?>/about.html" class="linkpage">About</a><?php endif; ?>
         <a href="<?= e(BASE_URL) ?>/inquire.html" class="linkpage">Inquire</a>
         <?php if ($user && $user['role'] === 'customer'): ?>
             <a href="<?= e(BASE_URL) ?>/customer/dashboard.php" class="linkpage">My Account</a>

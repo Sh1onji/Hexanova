@@ -70,8 +70,8 @@ page_header('Bookings', 'admin');
         <option value="0">All nations</option>
         <?php foreach ($nations as $nn): ?><option value="<?= (int) $nn['nation_id'] ?>" <?= $nation === (int) $nn['nation_id'] ? 'selected' : '' ?>><?= e($nn['nation_name']) ?></option><?php endforeach; ?>
     </select>
-    <label class="small">Departs from <input type="date" name="from" value="<?= e($from) ?>"></label>
-    <label class="small">to <input type="date" name="to" value="<?= e($to) ?>"></label>
+    <label class="date-field">Departs from <input type="date" name="from" value="<?= e($from) ?>"></label>
+    <label class="date-field">to <input type="date" name="to" value="<?= e($to) ?>"></label>
     <button type="submit" class="btn">Filter</button>
     <?php if ($q !== '' || $status !== '' || $nation > 0 || $from !== '' || $to !== ''): ?><a class="btn btn-ghost" href="bookings.php">Clear</a><?php endif; ?>
 </form>
@@ -125,7 +125,5 @@ page_header('Bookings', 'admin');
     <?php endforeach; ?>
     </tbody>
 </table></div>
-<p class="muted small">The payment deadline comes from each booking's <code>payment_deadline</code> and is shown for pending bookings with a balance. Active bookings are listed first, soonest departure on top.</p>
-
 <?php pagination($page, $pages, array_filter(['q' => $q, 'status' => $status, 'nation' => $nation ?: '', 'from' => $from, 'to' => $to], fn($v) => $v !== '')); ?>
 <?php page_footer();

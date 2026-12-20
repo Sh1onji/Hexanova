@@ -13,15 +13,6 @@ if (is_post()) {
         flash_set($stmt->rowCount() ? 'ok' : 'error', $stmt->rowCount()
             ? 'Inquiry deleted.'
             : 'Inquiry not found.');
-    } elseif ($action === 'create') {
-        $question = post_str('questions', 2000);
-        if (mb_strlen($question) < 10) {
-            flash_set('error', 'Your inquiry must be at least 10 characters.');
-        } else {
-            $stmt = db()->prepare('INSERT INTO inquiry (name, email, message) VALUES (:n, :e, :m)');
-            $stmt->execute([':n' => $user['name'], ':e' => $user['email'], ':m' => $question]);
-            flash_set('ok', 'Your inquiry was sent.');
-        }
     }
     redirect('/customer/inquiries.php');
 }
@@ -33,20 +24,11 @@ $stmt = db()->prepare(
 $stmt->execute([':email' => $user['email']]);
 $inquiries = $stmt->fetchAll();
 
-page_header('My Inquiries', 'customer');
+page_header('My Inquiries', 'customer', true);
 ?>
 <h1>My Inquiries</h1>
 
-<section class="card">
-    <h2>Send an inquiry</h2>
-    <form method="post">
-        <?= csrf_field() ?>
-        <input type="hidden" name="action" value="create">
-        <label for="questions">Question</label>
-        <textarea id="questions" name="questions" rows="5" maxlength="2000" required></textarea>
-        <button type="submit" class="btn">Send Inquiry</button>
-    </form>
-</section>
+<p><a class="btn" href="../inquire.php">Send a new inquiry</a></p>
 
 <section class="card">
     <h2>Past inquiries</h2>

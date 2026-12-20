@@ -9,7 +9,7 @@ $page    = min(max(1, get_int('page', 1)), $pages);
 $cards   = catalog_packages($f, CATALOG_PAGE_SIZE, ($page - 1) * CATALOG_PAGE_SIZE);
 $nations = nation_list();
 
-site_header('Tour Packages', ['package-cards.css', 'catalog.css']);
+site_header('Tour Packages', ['package-cards.css', 'catalog.css'], '', true);
 ?>
 <main class="catalog">
     <div class="catalog-head">

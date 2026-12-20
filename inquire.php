@@ -1,8 +1,15 @@
 <?php
 require_once __DIR__ . '/includes/layout.php';
 
+if (!current_user()) {
+    $_SESSION['after_login'] = '/inquire.php';
+    flash_set('error', 'Please log in or create an account to send an inquiry.');
+    redirect('/login.php');
+}
+$user = require_role('customer');
+
 $errors = [];
-$old = ['fullname' => '', 'email' => '', 'questions' => ''];
+$old = ['questions' => ''];
 $sent = isset($_GET['sent']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -14,16 +21,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
-    $old['fullname']  = trim((string)($_POST['fullname'] ?? ''));
-    $old['email']     = trim((string)($_POST['email'] ?? ''));
     $old['questions'] = trim((string)($_POST['questions'] ?? ''));
 
-    if (!preg_match("/^[\p{L}][\p{L} .'\-]{1,59}$/u", $old['fullname'])) {
-        $errors[] = 'Please enter a valid name (2-60 characters: letters, spaces, . - \').';
-    }
-    if (mb_strlen($old['email']) > 100 || !filter_var($old['email'], FILTER_VALIDATE_EMAIL)) {
-        $errors[] = 'Please enter a valid email address.';
-    }
     $len = mb_strlen($old['questions']);
     if ($len < 10 || $len > 2000) {
         $errors[] = 'Your question must be 10 to 2000 characters.';
@@ -31,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         $stmt = db()->prepare('INSERT INTO inquiry (name, email, message) VALUES (:n, :e, :m)');
-        $stmt->execute([':n' => $old['fullname'], ':e' => $old['email'], ':m' => $old['questions']]);
+        $stmt->execute([':n' => $user['name'], ':e' => $user['email'], ':m' => $old['questions']]);
         header('Location: inquire.php?sent=1');
         exit;
     }
@@ -77,7 +76,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <?php if ($sent): ?>
                 <p class="text" style="margin-top:1rem;">Thanks! Your inquiry has been recorded, and our agents will reach out to you.</p>
-                <p class="text"><a href="inquire.php">Send another inquiry</a></p>
+                <p class="text"><a href="customer/inquiries.php">View your inquiries</a></p>
             <?php else: ?>
             <form method="post" action="inquire.php" class="inquire-form">
                 <?= csrf_field() ?>
@@ -86,15 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
                 </div>
 
-                <div class="form-group">
-                    <label for="fullname">Name</label>
-                    <input type="text" id="fullname" name="fullname" maxlength="60" placeholder="e.g. Lumine" value="<?= e($old['fullname']) ?>" required>
-                </div>
-
-                <div class="form-group">
-                    <label for="email">Email</label>
-                    <input type="email" id="email" name="email" maxlength="100" placeholder="traveler@adventurersguild.com" value="<?= e($old['email']) ?>" required>
-                </div>
+                <p class="text">Sending as <strong><?= e($user['name']) ?></strong> (<?= e($user['email']) ?>)</p>
 
                 <div class="form-group">
                     <label for="questions">Questions</label>
