@@ -9,9 +9,11 @@ function nav_items(string $portal): array
     if ($portal === 'admin') {
         return [
             ['Dashboard',  '/admin/index.php'],
+            ['Bookings',   '/admin/bookings.php'],
             ['Passengers', '/admin/passengers.php'],
-            // ['Bookings', '/admin/bookings.php'],   // Ian
             ['Packages',   '/admin/packages.php'],
+            ['Inquiries',  '/admin/inquiries.php'],
+            ['Comments',   '/admin/comments.php'],
         ];
     }
     if ($portal === 'customer') {
