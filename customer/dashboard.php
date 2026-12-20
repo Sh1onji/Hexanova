@@ -25,7 +25,11 @@ page_header('My Dashboard', 'customer');
 <section class="card">
     <h1>Hello, <?= e($user['name']) ?>!</h1>
     <p class="muted">Signed in as <?= e($user['email']) ?></p>
-    <p>You have <strong><?= count($bookings) ?></strong> booking(s).</p>
+    <?php
+        $active = count(array_filter($bookings, fn($b) => in_array($b['booking_status'], ['pending', 'confirmed'], true)));
+        $cancelled = count(array_filter($bookings, fn($b) => $b['booking_status'] === 'cancelled'));
+    ?>
+    <p>You have <strong><?= $active ?></strong> active booking(s)<?= $cancelled ? ' (' . $cancelled . ' cancelled)' : '' ?>.</p>
 </section>
 
 <?php if ($flash): ?>
