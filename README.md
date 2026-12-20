@@ -1,19 +1,5 @@
 
 
-# Credentials in web
-Admin - 
-director
-Admin@123
-
-User -
-traveler@hexanova.test 
-Traveler@123
-
-
-
-
-
-
 
 
 # Hexanova Agency - Customer & Director Portals (Tranche 4/5)
@@ -148,3 +134,32 @@ active + slots left = bookable; active + no slots = visible as "Fully booked", n
 **Deleting a package:** never booked -> really deleted (with its empty departures). Any booking history -> **archived** (`package.deleted_at` set, status inactive): hidden from customers and the default admin list, bookings/payments/passengers untouched. Use the Archived filter to Restore.
 
 **New columns:** `package.image_path` (card picture) and `package.deleted_at` (archive marker). Prices in the old hardcoded nation pages differed from the database in places; the database prices are now the only prices.
+
+
+## 11. Running on Linux (Arch example)
+1. Install: `sudo pacman -S php mariadb git` (Debian/Ubuntu: `sudo apt install php php-mysql mariadb-server git`).
+2. Start MariaDB: `sudo mariadb-install-db --user=mysql --basedir=/usr --datadir=/var/lib/mysql` then `sudo systemctl enable --now mariadb`.
+3. Enable `extension=mysqli` and `extension=pdo_mysql` in `/etc/php/php.ini`.
+4. Import `database/schema.sql`, `seed.sql`, then `update_hexanova_features.sql` with `sudo mariadb < file.sql`.
+5. Create a database user (MariaDB's `root` cannot log in over TCP without a password on Linux):
+   `CREATE USER 'hexanova'@'localhost' IDENTIFIED BY '<password>'; GRANT ALL PRIVILEGES ON hexanova.* TO 'hexanova'@'localhost';`
+6. Give the app its login through environment variables, so no password is written in the repo:
+   `export HX_DB_USER=hexanova HX_DB_PASS=<password>` (also `HX_DB_HOST`, `HX_DB_PORT`, `HX_DB_NAME`).
+7. Run from the project folder: `php -S 0.0.0.0:8000`, then open http://localhost:8000/login.php.
+
+Never commit a real password or edit `includes/config.php` with one.
+
+## 12. Inquiries (public form + Director inbox)
+| Page / file | What it does |
+|---|---|
+| `inquire.php` | Public form. Server-side validation (name, email, 10-2000 char message), CSRF token, hidden spam-trap field. Saves to `inquiry` (status `Pending`). `inquire.html` redirects here. |
+| `admin/inquiries.php` | Director inbox: filter by status (Pending / Responded / Closed), read each message, write a reply and set the status. The reply is stored on the inquiry; nothing is emailed (no mail server is in scope). |
+
+## 13. Customer bookings and cancellation
+| Page / file | What it does |
+|---|---|
+| `customer/dashboard.php` | Lists the customer's own bookings (reference, package, dates, travelers, total, status, payment) with a Cancel button. Shows the count of active vs cancelled bookings. |
+| `customer/booking_cancel.php` | POST-only handler (CSRF). |
+| `includes/bookings_cancel.php` | `cancel_booking()`: one transaction. |
+
+**Cancellation rules:** only the customer who made the booking can cancel it; only `pending` or `confirmed` bookings, and only before the departure date. In one transaction it sets the booking and its passengers to `cancelled`, returns the slots to `package_schedule.available_slots` (capped at the package capacity, reopening a `full` departure), and updates the payment: `paid` becomes `refunded` (excluded from Total Revenue), `pending` becomes `failed`. No money moves, since there is no payment gateway. Any failure rolls everything back. The Director sees the result in `admin/bookings.php` and `admin/passengers.php` (read-only).
