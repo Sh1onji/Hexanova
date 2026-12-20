@@ -1,5 +1,4 @@
--- Hexanova Agency / Teyvat Travel Services - database schema
--- Based on: System Design paper v1.0 (Section C data dictionary) + the team ERD (Tranche 4 update).
+-- Hexanova database schema.
 -- Run order: schema.sql, then seed.sql
 CREATE DATABASE IF NOT EXISTS hexanova CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE hexanova;
@@ -46,7 +45,7 @@ CREATE TABLE traveler (
     full_name     VARCHAR(100) NOT NULL,
     email         VARCHAR(100) NULL UNIQUE,
     phone_number  VARCHAR(15)  NULL,
-    password_hash VARCHAR(255) NULL                              -- ERD (Tranche 4): customer login
+    password_hash VARCHAR(255) NULL
 ) ENGINE=InnoDB;
 
 CREATE TABLE admin (
@@ -74,7 +73,7 @@ CREATE TABLE booking (
     number_of_travelers TINYINT UNSIGNED NOT NULL,               -- must equal the number of booking_traveler rows
     total_amount        DECIMAL(10,2) NOT NULL,                  -- rate_per_night x number_of_travelers x nights
     booking_status      ENUM('pending','confirmed','cancelled','completed') NOT NULL DEFAULT 'pending',
-    payment_deadline    DATETIME NOT NULL,                       -- ERD (Tranche 4): drives the countdown
+    payment_deadline    DATETIME NOT NULL,
     CONSTRAINT fk_booking_traveler FOREIGN KEY (traveler_id) REFERENCES traveler(traveler_id),
     CONSTRAINT fk_booking_schedule FOREIGN KEY (schedule_id) REFERENCES package_schedule(schedule_id)
 ) ENGINE=InnoDB;
@@ -97,12 +96,11 @@ CREATE TABLE payment (
     payment_date   DATETIME NOT NULL,
     amount         DECIMAL(10,2) NOT NULL,
     payment_method ENUM('card','gcash','maya') NOT NULL,
-    payment_status ENUM('pending','paid','failed','refunded') NOT NULL DEFAULT 'pending',
+    payment_status ENUM('pending','paid','failed') NOT NULL DEFAULT 'pending',
     CONSTRAINT fk_payment_booking FOREIGN KEY (booking_id) REFERENCES booking(booking_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
--- PROPOSED ADDITION (not in the current ERD): itemized invoice lines requested in Tranche 4.
--- Drop this table if the Systems Analyst decides invoices are derived from booking.total_amount only.
+-- Itemized invoice lines.
 CREATE TABLE booking_item (
     item_id     INT AUTO_INCREMENT PRIMARY KEY,
     booking_id  INT NOT NULL,

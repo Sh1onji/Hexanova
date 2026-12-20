@@ -1,11 +1,7 @@
--- Hexanova seed data. Run AFTER schema.sql.
+-- Hexanova seed data.
 USE hexanova;
 SET SQL_SAFE_UPDATES = 0;   -- MySQL Workbench blocks UPDATE without a key by default (Error 1175)
 
--- TEST ACCOUNTS (also in README):
---   Director  (admin table)    username: director               password: Admin@123
---   Customer  (traveler table) email:    traveler@hexanova.test  password: Traveler@123
---   Customer  (traveler table) email:    kazuha@hexanova.test    password: Traveler@123
 
 INSERT INTO admin (username,password_hash) VALUES ('director','$2y$10$bHAldUzK/j3nAf25i3sU8.LSY7kn9sDLqFGNpSeNGKEgOCPuCzo56');
 
@@ -48,13 +44,11 @@ INSERT INTO `package` (nation_id,package_name,description,rate_per_night,max_gro
 ((SELECT nation_id FROM nation WHERE nation_name='Sumeru'),'Port Ormos','Sample description for Port Ormos.',4200.00,10,'active'),
 ((SELECT nation_id FROM nation WHERE nation_name='Sumeru'),'Aaru Village','Sample description for Aaru Village.',3800.00,10,'active');
 
--- Two upcoming departures per package (dates are relative to the day you import); slots start at max_group_size
 INSERT INTO package_schedule (package_id,departure_date,return_date,available_slots,schedule_status)
 SELECT package_id, DATE_ADD(CURDATE(), INTERVAL 30 DAY), DATE_ADD(CURDATE(), INTERVAL 34 DAY), max_group_size, 'open' FROM `package`;
 INSERT INTO package_schedule (package_id,departure_date,return_date,available_slots,schedule_status)
 SELECT package_id, DATE_ADD(CURDATE(), INTERVAL 60 DAY), DATE_ADD(CURDATE(), INTERVAL 64 DAY), max_group_size, 'open' FROM `package`;
 
--- Travelers: two customer accounts (with password) + other people travelling (no password = cannot log in)
 INSERT INTO traveler (full_name,email,phone_number,password_hash) VALUES
 ('Lumine Traveler','traveler@hexanova.test','09123456789','$2y$10$umQs7nM3aT9KR1QX3m9iCeLIbVSs/XXXeh.U2V/AgMXGfr1jv67bO'),
 ('Kazuha Kaedehara','kazuha@hexanova.test','09172223333','$2y$10$8ls14AhY.7Nj/G3t34dTq.zxMBXfHbLdHhU0LV0tes/PO0v1lpSSO'),
@@ -117,9 +111,8 @@ INSERT INTO payment (booking_id,payment_date,amount,payment_method,payment_statu
 ((SELECT booking_id FROM booking WHERE booking_reference='HXN-K7Q2M1'),DATE_SUB(NOW(), INTERVAL 68 DAY),40000.00,'gcash','paid'),
 ((SELECT booking_id FROM booking WHERE booking_reference='HXN-R2D8WN'),DATE_SUB(NOW(), INTERVAL 38 DAY),66000.00,'card','paid'),
 ((SELECT booking_id FROM booking WHERE booking_reference='HXN-J3Y7UG'),DATE_SUB(NOW(), INTERVAL 4 DAY),32000.00,'maya','paid'),
-((SELECT booking_id FROM booking WHERE booking_reference='HXN-V9L5HE'),DATE_SUB(NOW(), INTERVAL 15 DAY),26000.00,'card','refunded');
+((SELECT booking_id FROM booking WHERE booking_reference='HXN-V9L5HE'),DATE_SUB(NOW(), INTERVAL 15 DAY),26000.00,'card','failed');
 
--- Reduce available slots for active (pending/confirmed) bookings, as the booking workflow does (design paper step 8)
 UPDATE package_schedule s SET available_slots = available_slots - COALESCE((SELECT SUM(b.number_of_travelers) FROM booking b WHERE b.schedule_id=s.schedule_id AND b.booking_status IN ('pending','confirmed')),0);
 
 INSERT INTO inquiry (name,email,message,inquiry_status,response_message) VALUES

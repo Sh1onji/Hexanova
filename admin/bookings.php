@@ -102,7 +102,25 @@ page_header('Bookings', 'admin');
             <td class="num"><?= e(peso($paid)) ?></td>
             <td class="num"><?= e(peso($bal)) ?></td>
             <td><span class="pill pill-<?= e($r['booking_status']) ?>"><?= e(ucfirst($r['booking_status'])) ?></span></td>
-            <td class="actions"><a class="btn btn-sm" href="passengers.php?q=<?= e(urlencode($r['booking_reference'])) ?>">Passengers</a></td>
+            <td class="actions">
+                <?php if ($bal > 0 && $r['booking_status'] === 'pending'): ?>
+                    <form method="post" action="payment_complete.php" class="inline"
+                          onsubmit="return confirm('Mark this payment complete and confirm booking <?= e($r['booking_reference']) ?>?');">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="booking_id" value="<?= (int) $r['booking_id'] ?>">
+                        <button type="submit" class="btn btn-sm">Mark paid</button>
+                    </form>
+                <?php endif; ?>
+                <?php if ($r['booking_status'] === 'cancelled'): ?>
+                    <form method="post" action="booking_delete.php" class="inline"
+                          onsubmit="return confirm('Delete cancelled booking <?= e($r['booking_reference']) ?>? This cannot be undone.');">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="booking_id" value="<?= (int) $r['booking_id'] ?>">
+                        <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                    </form>
+                <?php endif; ?>
+                <a class="btn btn-sm" href="passengers.php?q=<?= e(urlencode($r['booking_reference'])) ?>">Passengers</a>
+            </td>
         </tr>
     <?php endforeach; ?>
     </tbody>

@@ -39,7 +39,7 @@ page_header('Director Dashboard', 'admin');
     <article class="kpi kpi-accent">
         <span class="kpi-label">Total Revenue</span>
         <strong class="kpi-value"><?= e(peso($revenue)) ?></strong>
-        <span class="kpi-note"><?= $paidCount ?> paid payment(s); refunded/failed excluded</span>
+        <span class="kpi-note"><?= $paidCount ?> paid payment(s); failed/pending excluded</span>
     </article>
     <article class="kpi">
         <span class="kpi-label">Outstanding (unpaid)</span>

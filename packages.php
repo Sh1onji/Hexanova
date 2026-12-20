@@ -1,9 +1,4 @@
 <?php
-/**
- * Filterable package catalog (feature B). Public page: customers need no account to browse.
- * Filters (all GET, all validated in catalog_filters_from_get): destination/nation, keyword, price range, availability.
- * Only active (and not archived) packages are ever listed; fully booked ones stay visible but cannot be ordered.
- */
 require_once __DIR__ . '/includes/layout.php';
 require_once __DIR__ . '/includes/catalog.php';
 

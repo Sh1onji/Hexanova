@@ -1,10 +1,7 @@
 <?php
 require_once __DIR__ . '/db.php';
 
-/**
- * TOTAL REVENUE = sum of payment.amount where payment_status = 'paid'.
- * Pending, failed and refunded payments are not revenue. (Design paper: a booking can have several payments.)
- */
+/** Sum paid payments. */
 function total_revenue(): float
 {
     return (float) db()->query("SELECT COALESCE(SUM(amount), 0) FROM payment WHERE payment_status = 'paid'")->fetchColumn();
@@ -40,11 +37,7 @@ function revenue_by_month(int $months = 6): array
     return $stmt->fetchAll();
 }
 
-/**
- * ACTIVE PACKAGES KPI. 'active' = package_status 'active' and not archived (what customers can see).
- * 'bookable' = active AND at least one upcoming open departure with free slots; 'fully_booked' = active but none;
- * 'inactive' = switched off by the Director (still managed in the admin, hidden from customers). Archived packages are not counted.
- */
+/** Count active, bookable, fully booked and inactive packages. */
 function package_kpis(): array
 {
     $row = db()->query(

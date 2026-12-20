@@ -1,9 +1,7 @@
 <?php
 require_once __DIR__ . '/auth.php';
 
-/**
- * Menu links per portal. TEAMMATES: add your page by adding ONE line to the right array.
- */
+/** Menu links per portal. */
 function nav_items(string $portal): array
 {
     if ($portal === 'admin') {
@@ -13,14 +11,14 @@ function nav_items(string $portal): array
             ['Passengers', '/admin/passengers.php'],
             ['Packages',   '/admin/packages.php'],
             ['Inquiries',  '/admin/inquiries.php'],
-            ['Comments',   '/admin/comments.php'],
         ];
     }
     if ($portal === 'customer') {
         return [
             ['Dashboard', '/customer/dashboard.php'],
             ['Packages',  '/packages.php'],
-            // ['My Bookings', '/customer/bookings.php'],   // Ian
+            ['My Bookings', '/customer/bookings.php'],
+            ['Inquiries', '/customer/inquiries.php'],
         ];
     }
     return [['Home', '/index.html'], ['Nations', '/index.html#nations']];
@@ -50,7 +48,7 @@ function page_header(string $title, string $portal = 'public'): void
             <a href="<?= e(BASE_URL . $href) ?>"><?= e($label) ?></a>
         <?php endforeach; ?>
         <?php if ($user): ?>
-            <span class="who"><?= e($user['name']) ?></span>
+            <?php if ($user['role'] !== 'admin'): ?><span class="who"><?= e($user['name']) ?></span><?php endif; ?>
             <form method="post" action="<?= e(BASE_URL . ($user['role'] === 'admin' ? '/admin/logout.php' : '/logout.php')) ?>" class="inline">
                 <?= csrf_field() ?>
                 <button type="submit" class="link-btn">Log out</button>
@@ -91,11 +89,7 @@ function pagination(int $page, int $pages, array $query): void
     echo '</div>';
 }
 
-/**
- * Header for the customer-facing PHP pages that use the public site look (css/style.css, like index.html and
- * forms_payment.html used to): packages.php, forms_payment.php, confirmation.php.
- * $css = extra stylesheets (file names inside /css), $nation = optional nation slug for css/checkout.css colours.
- */
+/** Render the public-site header. */
 function site_header(string $title, array $css = [], string $nation = ''): void
 {
     $user = current_user();

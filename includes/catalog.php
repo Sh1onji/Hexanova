@@ -1,17 +1,5 @@
 <?php
-/**
- * Customer-facing package catalog (feature B + D).
- *
- * Everything shown to customers is read from the database here:
- *   - only packages with package_status = 'active' AND deleted_at IS NULL are ever returned,
- *   - "availability" comes from package_schedule (upcoming departures), NOT from package.package_status:
- *       active + slots left   -> can be booked
- *       active + no slots     -> visible, "Fully booked", cannot be booked
- *       inactive / archived   -> never returned here, and booking_create() refuses it as well.
- *   - one card renderer (render_package_card) is used by packages.php AND the nation pages
- *     (nation_packages.php), so the card design lives in one place (css/package-cards.css).
- * All queries are prepared statements; every printed value goes through e().
- */
+/** Customer package catalog helpers. */
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/security.php';
 
@@ -30,10 +18,7 @@ function pretty_date(?string $ymd): string
     return $t ? date('M j, Y', $t) : '-';
 }
 
-/**
- * Card colours per nation (same values as css/<nation>.css) so a card looks the same on the catalog page
- * as on its nation page. 'slug' is the value css/checkout.css expects in <body data-nation="...">.
- */
+/** Nation colours used by package cards and checkout. */
 function nation_theme(string $nation): array
 {
     static $themes = [
@@ -110,15 +95,7 @@ function nation_list(): array
 
 /* ===== queries ===== */
 
-/**
- * FROM/JOIN part shared by the list and count queries.
- * The availability numbers come from a per-package aggregate of UPCOMING departures:
- *   slots_left     = free slots on departures that are open for booking
- *   open_deps      = how many such departures have free slots
- *   full_deps      = upcoming departures that are sold out
- *   next_departure = first upcoming departure that still has free slots
- * Aggregating first and joining once means a package is never counted twice.
- */
+/** Shared package query and availability totals. */
 function catalog_from_sql(): string
 {
     return "FROM `package` pk
@@ -188,11 +165,7 @@ function package_availability(array $p): string
     return (int) $p['full_deps'] > 0 ? 'full' : 'none';
 }
 
-/**
- * One package card. Same markup/classes as the old hardcoded cards (.pk-card > .pk-content + img) with an
- * extra .pk-meta row for the availability. $themed = true adds the nation colours inline (catalog page, where
- * cards of different nations sit side by side; a nation page already sets them on .package-box).
- */
+/** Render one package card. */
 function render_package_card(array $p, bool $themed = false): void
 {
     $state  = package_availability($p);

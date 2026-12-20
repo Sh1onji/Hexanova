@@ -89,7 +89,7 @@ function post_int(string $key, int $default = 0): int
 
 function valid_name(string $v): bool
 {
-    // Design paper: 2-60 characters; letters, spaces, periods, hyphens and apostrophes only
+    // 2-60 characters; letters, spaces, periods, hyphens and apostrophes.
     return mb_strlen($v) >= 2 && mb_strlen($v) <= 60
         && (bool) preg_match("/^[\p{L}\p{M}][\p{L}\p{M} .'\-]*$/u", $v);
 }
@@ -105,7 +105,7 @@ function normalize_phone(string $v): string
     return preg_replace('/[\s\-()]/', '', $v);
 }
 
-/** Design paper: Philippine mobile format 09XXXXXXXXX or +639XXXXXXXXX (call on a normalized number). */
+/** Validate a normalized Philippine mobile number. */
 function valid_phone(string $v): bool
 {
     return (bool) preg_match('/^(09\d{9}|\+639\d{9})$/', $v);

@@ -2,8 +2,7 @@
 require_once __DIR__ . '/../includes/layout.php';
 $user = require_role('customer');          // only logged-in customers get past this line
 
-$flash = $_SESSION['flash'] ?? null;
-unset($_SESSION['flash']);
+$flash = flash_take();
 
 $stmt = db()->prepare(
     'SELECT b.booking_id, b.booking_reference, b.booking_date, b.number_of_travelers,
@@ -32,9 +31,9 @@ page_header('My Dashboard', 'customer');
     <p>You have <strong><?= $active ?></strong> active booking(s)<?= $cancelled ? ' (' . $cancelled . ' cancelled)' : '' ?>.</p>
 </section>
 
-<?php if ($flash): ?>
-    <div class="alert <?= $flash['ok'] ? '' : 'alert-error' ?>" role="alert"><?= e($flash['message']) ?></div>
-<?php endif; ?>
+<?php foreach ($flash as $f): ?>
+    <div class="alert <?= $f['type'] === 'error' ? 'alert-error' : 'alert-ok' ?>" role="alert"><?= e($f['message']) ?></div>
+<?php endforeach; ?>
 
 <section class="card">
     <h2>My bookings</h2>

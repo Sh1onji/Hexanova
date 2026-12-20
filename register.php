@@ -23,7 +23,7 @@ if (is_post()) {
     if ($password !== $confirm)          $errors[] = 'Passwords do not match.';
 
     if (!$errors) {
-        // Design paper (workflow step 6): a traveler is found again by email and reused.
+        // Reuse a traveler record with this email.
         // A row with that email but no password is a person who was listed on someone else's booking:
         // we let them "claim" it by setting a password, so we never create a duplicate traveler.
         $check = db()->prepare('SELECT traveler_id, password_hash FROM traveler WHERE email = :email LIMIT 1');

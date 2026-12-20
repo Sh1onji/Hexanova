@@ -1,22 +1,5 @@
 <?php
-/**
- * Booking submission (feature A) and tour package / slot inventory (features C + D).
- *
- * HOW SLOTS WORK (same model as the design paper and admin/passenger_delete.php):
- *   - A package has a slot capacity per departure:   package.max_group_size
- *   - Every departure (package_schedule) keeps what is left: available_slots  (0..capacity)
- *   - occupied = capacity - available_slots  =  travelers on that departure's pending/confirmed bookings
- *   - schedule_status 'full' is set automatically when available_slots reaches 0 and removed when a slot is freed.
- *   - package_status (active/inactive) is a SEPARATE switch: it hides/blocks the package, it never touches slots or bookings.
- *
- * OVERSELL PROTECTION: every write that changes slots runs in ONE transaction that first locks the departure row
- * (SELECT ... FOR UPDATE). Two customers booking the last slots at the same moment are therefore processed one
- * after the other; the second one sees the slots already gone and is refused. The slot UPDATE also carries
- * "available_slots >= n" as a last guard, and available_slots is UNSIGNED so it can never go negative.
- * Any failure rolls the whole transaction back, so a failed booking never reduces inventory.
- *
- * Prices are never taken from the browser: the rate comes from package.rate_per_night, the nights from the departure dates.
- */
+/** Booking and slot inventory helpers. */
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/catalog.php';
@@ -65,10 +48,7 @@ function bookable_departures(int $packageId): array
     return $stmt->fetchAll();
 }
 
-/**
- * Validates the booking form from $_POST (server side: browser checks can be bypassed).
- * Returns [clean values, list of error messages]. Prices/slots are NOT read from the form at all.
- */
+/** Validate booking input and return clean values plus errors. */
 function validate_booking_input(): array
 {
     $errors = [];
@@ -117,12 +97,7 @@ function validate_booking_input(): array
     return [$c, $errors];
 }
 
-/**
- * Saves a booking. ONE transaction: lock departure -> verify package/slots -> insert booking, travelers, itemized line,
- * pending payment -> take the slots -> commit. Returns ['ok' => true, 'reference' => ..., 'booking_id' => ..., 'total' => ...]
- * or ['ok' => false, 'error' => 'message for the customer'] (nothing was saved and no slot was taken).
- * $c must come from validate_booking_input(); $leadId is the logged-in customer's traveler_id.
- */
+/** Save a booking in one transaction. */
 function create_booking(int $leadId, array $c): array
 {
     $pdo  = db();
@@ -134,7 +109,6 @@ function create_booking(int $leadId, array $c): array
     try {
         $pdo->beginTransaction();
 
-        // 1) Lock the departure. From here until commit nobody else can change (or book) its slots.
         $sch = $pdo->prepare(
             'SELECT schedule_id, package_id, available_slots, schedule_status,
                     DATEDIFF(return_date, departure_date) AS nights, (departure_date >= CURDATE()) AS upcoming
@@ -146,7 +120,6 @@ function create_booking(int $leadId, array $c): array
             return $fail('That departure does not exist for this package. Please pick another date.');
         }
 
-        // 2) The package itself: price comes from here, and it must be active + not archived.
         $pk = $pdo->prepare('SELECT package_name, rate_per_night, package_status, deleted_at FROM `package` WHERE package_id = :p');
         $pk->execute([':p' => $c['package_id']]);
         $pkg = $pk->fetch();
@@ -154,7 +127,6 @@ function create_booking(int $leadId, array $c): array
             return $fail('This package is not open for booking.');
         }
 
-        // 3) Slots. Every refusal below leaves the database untouched.
         $n = (int) $c['travelers'];
         if ($dep['schedule_status'] !== 'open' || !(int) $dep['upcoming']) {
             return $fail($dep['schedule_status'] === 'full'
@@ -169,7 +141,23 @@ function create_booking(int $leadId, array $c): array
             return $fail('Only ' . $left . ' slot' . ($left === 1 ? ' is' : 's are') . ' left on this departure. Please reduce the number of travelers or choose another date.');
         }
 
-        // 4) Money, in whole centavos (no floating point drift). Price = database rate x nights x travelers.
+        $duplicate = $pdo->prepare(
+            "SELECT booking_reference
+               FROM booking
+              WHERE traveler_id = :t AND schedule_id = :s
+                AND booking_status IN ('pending', 'confirmed')
+              LIMIT 1"
+        );
+        $duplicate->execute([':t' => $leadId, ':s' => $c['schedule_id']]);
+        $existing = $duplicate->fetch();
+        if ($existing) {
+            return $fail(
+                'You already have an ongoing booking for this package and departure date '
+                . '(reference ' . $existing['booking_reference'] . '). '
+                . 'Please choose a different departure date.'
+            );
+        }
+
         $nights     = (int) $dep['nights'];
         $unitCents  = (int) round(((float) $pkg['rate_per_night']) * 100) * $nights;     // price per person
         $totalCents = $unitCents * $n;
@@ -178,11 +166,9 @@ function create_booking(int $leadId, array $c): array
         }
         $money = static fn(int $cents): string => number_format($cents / 100, 2, '.', '');
 
-        // 5) The lead booker keeps their account email; name and mobile are confirmed on the form.
         $pdo->prepare('UPDATE traveler SET full_name = :n, phone_number = :p WHERE traveler_id = :id')
             ->execute([':n' => $c['full_name'], ':p' => $c['phone'], ':id' => $leadId]);
 
-        // 6) Booking row with a unique reference (retry on the rare collision of the UNIQUE index).
         $ins = $pdo->prepare(
             "INSERT INTO booking (traveler_id, schedule_id, booking_reference, number_of_travelers, total_amount, booking_status, payment_deadline)
              VALUES (:t, :s, :r, :n, :a, 'pending', DATE_ADD(NOW(), INTERVAL :d DAY))"
@@ -208,7 +194,6 @@ function create_booking(int $leadId, array $c): array
             throw new RuntimeException('Could not generate a unique booking reference.');
         }
 
-        // 7) One booking_traveler row per traveler (design paper: number_of_travelers = number of rows).
         $bt = $pdo->prepare('INSERT INTO booking_traveler (booking_id, traveler_id, traveler_type, passenger_status) VALUES (:b, :t, :ty, \'confirmed\')');
         $bt->execute([':b' => $bookingId, ':t' => $leadId, ':ty' => 'adult']);
         $newTraveler = $pdo->prepare('INSERT INTO traveler (full_name) VALUES (:n)');
@@ -217,14 +202,12 @@ function create_booking(int $leadId, array $c): array
             $bt->execute([':b' => $bookingId, ':t' => (int) $pdo->lastInsertId(), ':ty' => $comp['type']]);
         }
 
-        // 8) The itemized invoice line (same wording as the seed data) and the payment record (pending: no gateway yet).
         $pdo->prepare('INSERT INTO booking_item (booking_id, description, quantity, unit_price) VALUES (:b, :d, :q, :u)')
             ->execute([':b' => $bookingId, ':d' => $pkg['package_name'] . ' - ' . $nights . ' night' . ($nights === 1 ? '' : 's') . ' per traveler',
                        ':q' => $n, ':u' => $money($unitCents)]);
         $pdo->prepare("INSERT INTO payment (booking_id, payment_date, amount, payment_method, payment_status) VALUES (:b, NOW(), :a, :m, 'pending')")
             ->execute([':b' => $bookingId, ':a' => $money($totalCents), ':m' => $c['method']]);
 
-        // 9) Take the slots. status is assigned BEFORE available_slots so it still sees the old value; the WHERE is the final guard.
         $take = $pdo->prepare(
             "UPDATE package_schedule
                 SET schedule_status = IF(available_slots - :n1 = 0, 'full', schedule_status),
@@ -242,6 +225,77 @@ function create_booking(int $leadId, array $c): array
         if ($pdo->inTransaction()) { $pdo->rollBack(); }
         error_log('create_booking failed: ' . $ex->getMessage());
         return ['ok' => false, 'error' => 'We could not save your booking, so nothing was reserved. Please try again.'];
+    }
+}
+
+/** Mark a pending payment paid and confirm its booking. */
+function complete_booking_payment(int $bookingId): array
+{
+    $pdo = db();
+    try {
+        $pdo->beginTransaction();
+
+        $booking = $pdo->prepare(
+            'SELECT booking_id, booking_reference, booking_status, total_amount
+               FROM booking WHERE booking_id = :b FOR UPDATE'
+        );
+        $booking->execute([':b' => $bookingId]);
+        $bk = $booking->fetch();
+        if (!$bk) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'Booking not found.'];
+        }
+        if ($bk['booking_status'] === 'cancelled') {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'A cancelled booking cannot be marked paid.'];
+        }
+        if (!in_array($bk['booking_status'], ['pending', 'confirmed'], true)) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'This booking cannot be marked paid.'];
+        }
+
+        $payment = $pdo->prepare(
+            "SELECT payment_id, payment_status
+               FROM payment WHERE booking_id = :b
+              ORDER BY payment_id DESC LIMIT 1 FOR UPDATE"
+        );
+        $payment->execute([':b' => $bookingId]);
+        $pay = $payment->fetch();
+        if (!$pay) {
+            $insert = $pdo->prepare(
+                "INSERT INTO payment (booking_id, payment_date, amount, payment_method, payment_status)
+                 VALUES (:b, NOW(), :a, 'card', 'pending')"
+            );
+            $insert->execute([':b' => $bookingId, ':a' => $bk['total_amount']]);
+            $pay = ['payment_id' => (int) $pdo->lastInsertId(), 'payment_status' => 'pending'];
+        }
+        if ($pay['payment_status'] === 'paid') {
+            $pdo->prepare("UPDATE booking SET booking_status = 'confirmed' WHERE booking_id = :b")
+                ->execute([':b' => $bookingId]);
+            $pdo->commit();
+            return ['ok' => true, 'reference' => $bk['booking_reference']];
+        }
+        if ($pay['payment_status'] !== 'pending') {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'Only a pending payment can be marked paid.'];
+        }
+
+        $pdo->prepare(
+            "UPDATE payment SET payment_status = 'paid', payment_date = NOW()
+              WHERE payment_id = :p AND payment_status = 'pending'"
+        )->execute([':p' => (int) $pay['payment_id']]);
+
+        $pdo->prepare("UPDATE booking SET booking_status = 'confirmed' WHERE booking_id = :b")
+            ->execute([':b' => $bookingId]);
+        $pdo->commit();
+
+        return ['ok' => true, 'reference' => $bk['booking_reference']];
+    } catch (Throwable $ex) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('complete_booking_payment failed: ' . $ex->getMessage());
+        return ['ok' => false, 'error' => 'The payment could not be completed. Nothing was changed.'];
     }
 }
 
@@ -335,7 +389,7 @@ function package_form_from_post(?int $editId): array
     return [$c, $errors];
 }
 
-/** Creates a package (+ optionally its first open departure) in one transaction. Returns the new package_id. */
+/** Create a package and optional first departure. */
 function create_package(array $c): int
 {
     $pdo = db();
@@ -360,13 +414,7 @@ function create_package(array $c): int
     }
 }
 
-/**
- * Updates a package. Changing the slot capacity re-balances every UPCOMING departure:
- *     available_slots = new capacity - already occupied
- * and is refused if any departure already has more travelers booked than the new capacity (no negative slots,
- * no overselling). Existing bookings keep the price they were made at (booking.total_amount is stored).
- * Returns null on success or an error message.
- */
+/** Update a package and rebalance its upcoming departures. */
 function update_package(int $id, array $c): ?string
 {
     $pdo = db();
@@ -378,7 +426,6 @@ function update_package(int $id, array $c): ?string
         if (!$old)                       { $pdo->rollBack(); return 'That package no longer exists.'; }
         if ($old['deleted_at'] !== null) { $pdo->rollBack(); return 'This package is archived. Restore it before editing.'; }
 
-        // lock the upcoming departures (waits for any booking that is saving right now), then re-balance them
         $locked = $pdo->prepare("SELECT schedule_id, departure_date, available_slots, schedule_status FROM package_schedule
                                   WHERE package_id = :id AND departure_date >= CURDATE() AND schedule_status <> 'cancelled'
                                   ORDER BY schedule_id FOR UPDATE");
@@ -431,11 +478,7 @@ function set_package_status(int $id, string $action): ?string
     return $stmt->rowCount() === 1 ? null : 'Nothing to change (the package is already in that state, or is archived).';
 }
 
-/**
- * Delete strategy: a package nobody ever booked is really deleted (its empty departures go with it, ON DELETE CASCADE).
- * A package with ANY booking history is only ARCHIVED (inactive + deleted_at), because a hard delete would orphan
- * booking, payment and passenger records. Returns ['result' => 'deleted'|'archived'|'missing'|'already_archived'].
- */
+/** Delete an unused package or archive one with booking history. */
 function delete_or_archive_package(int $id): array
 {
     $pdo = db();
@@ -447,7 +490,6 @@ function delete_or_archive_package(int $id): array
         if (!$pkg) { $pdo->rollBack(); return ['result' => 'missing']; }
         if ($pkg['deleted_at'] !== null) { $pdo->rollBack(); return ['result' => 'already_archived', 'name' => $pkg['package_name']]; }
 
-        // lock its departures first so a booking that is being saved right now is finished (and counted) before we decide
         $pdo->prepare('SELECT schedule_id FROM package_schedule WHERE package_id = :id FOR UPDATE')->execute([':id' => $id]);
         $cnt = $pdo->prepare('SELECT COUNT(*) FROM booking b JOIN package_schedule ps ON ps.schedule_id = b.schedule_id WHERE ps.package_id = :id');
         $cnt->execute([':id' => $id]);

@@ -1,11 +1,10 @@
 <?php
-/**
- * Checkout (feature A). Replaces the old JS-only forms_payment.html mock: the booking is validated, priced from the
- * database and saved by create_booking() (includes/inventory.php). Customers must be logged in: the lead booker of a
- * booking is the account holder (see README). Prices, package ids and slot counts sent by the browser are never trusted.
- */
 require_once __DIR__ . '/includes/layout.php';
 require_once __DIR__ . '/includes/inventory.php';
+
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
 
 $packageId = is_post() ? post_int('package_id') : get_int('package_id');
 
@@ -20,7 +19,6 @@ $package    = $packageId > 0 ? find_active_package($packageId) : null;   // inac
 $departures = $package ? bookable_departures($packageId) : [];
 $errors     = [];
 
-/* single-use form token: a double click, refresh or back-button resubmit can never create a second booking */
 $_SESSION['bk_tokens'] = $_SESSION['bk_tokens'] ?? [];
 $_SESSION['bk_done']   = $_SESSION['bk_done'] ?? [];
 
@@ -93,7 +91,7 @@ site_header('Checkout', ['checkout.css', 'catalog.css'], $theme['slug']);
         <a href="<?= e(BASE_URL) ?>/packages.php">Browse other packages.</a></div>
 <?php else: ?>
     <div class="checkout-grid">
-        <!-- LEFT: itemized booking summary (display only; the server recalculates everything) -->
+        <!-- Booking summary -->
         <aside class="panel summary" id="summary" data-rate="<?= e(number_format((float) $package['rate_per_night'], 2, '.', '')) ?>">
             <?php if ($img): ?><img id="summary-img" src="<?= e($img) ?>" alt="<?= e($package['package_name']) ?>"><?php endif; ?>
             <div class="summary-body">
@@ -117,11 +115,13 @@ site_header('Checkout', ['checkout.css', 'catalog.css'], $theme['slug']);
                 <div class="total"><span>Total</span><strong id="s-total"><?= e(peso_sign($unit * (int) $form['travelers'], 2)) ?></strong></div>
                 <p class="fine">Price per person = rate &times; nights. Total = price per person &times; persons. The final amount is calculated again by our server when you confirm.</p>
                 <a class="change" href="<?= e(BASE_URL) ?>/packages.php">&larr; Change package</a>
+                <a class="change" href="<?= e(BASE_URL) ?>/customer/dashboard.php">My Account &rarr;</a>
             </div>
         </aside>
 
         <!-- RIGHT: form -->
-        <form class="panel" id="booking-form" method="post" action="<?= e(BASE_URL) ?>/forms_payment.php">
+        <form class="panel" id="booking-form" method="post" action="<?= e(BASE_URL) ?>/forms_payment.php"
+              data-dashboard-url="<?= e(BASE_URL) ?>/customer/dashboard.php">
             <?= csrf_field() ?>
             <input type="hidden" name="form_token" value="<?= e($token) ?>">
             <input type="hidden" name="package_id" value="<?= (int) $package['package_id'] ?>">
@@ -177,23 +177,27 @@ site_header('Checkout', ['checkout.css', 'catalog.css'], $theme['slug']);
 
             <h2>Payment method</h2>
             <div class="methods">
-                <div><input type="radio" id="m-card" name="method" value="card" <?= $form['method'] === 'card' ? 'checked' : '' ?>><label for="m-card">&#128179; Card</label></div>
+                <div><input type="radio" id="m-card" name="method" value="card" <?= $form['method'] === 'card' ? 'checked' : '' ?> required><label for="m-card">&#128179; Card</label></div>
                 <div><input type="radio" id="m-gcash" name="method" value="gcash" <?= $form['method'] === 'gcash' ? 'checked' : '' ?>><label for="m-gcash">GCash</label></div>
                 <div><input type="radio" id="m-maya" name="method" value="maya" <?= $form['method'] === 'maya' ? 'checked' : '' ?>><label for="m-maya">Maya</label></div>
             </div>
 
-            <!-- Card inputs deliberately have NO name attribute: the browser never sends them, so card data never reaches the server. -->
+            <!-- Card fields are intentionally not submitted. -->
             <div id="card-fields">
-                <div class="field"><label for="card_number">Card number <span class="muted-s">(optional, not sent or stored)</span></label>
-                    <input type="text" id="card_number" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456"></div>
+                <p id="card-error" class="alert alert-error" role="alert" hidden></p>
+                <div class="field"><label for="card_number">Card number <span class="muted-s">(required for card, not sent or stored)</span></label>
+                    <input type="text" id="card_number" inputmode="numeric" autocomplete="cc-number" placeholder="1234 5678 9012 3456"
+                           minlength="19" maxlength="19" required></div>
                 <div class="row">
                     <div class="field"><label for="expiry_date">Expiry</label>
-                        <input type="text" id="expiry_date" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY"></div>
+                        <input type="text" id="expiry_date" inputmode="numeric" autocomplete="cc-exp" placeholder="MM/YY"
+                               minlength="5" maxlength="5" required></div>
                     <div class="field"><label for="cvv">CVV</label>
-                        <input type="password" id="cvv" inputmode="numeric" autocomplete="cc-csc"></div>
+                        <input type="password" id="cvv" inputmode="numeric" autocomplete="cc-csc" minlength="3" maxlength="4" required></div>
                 </div>
             </div>
 
+            <div id="form-error" class="alert alert-error" role="alert" hidden>Please complete all required fields before confirming your booking.</div>
             <button type="submit" class="pay-btn" id="pay-btn">Confirm Booking</button>
             <p class="secure">Your booking is held as <strong>pending</strong> until payment is received within <?= (int) PAYMENT_WINDOW_DAYS ?> days. No card details are collected or stored by this site.</p>
         </form>

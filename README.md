@@ -87,8 +87,8 @@ css/portal.css
 Known limit: the login lock is per browser session; production would track IP/account in the database.
 
 ## 7. Business rules implemented (from the design paper)
-- **Total Revenue** = sum of `payment.amount` where `payment_status = 'paid'` (refunded / failed / pending excluded).
-- **Deleting a passenger** (admin) keeps the data consistent in one transaction: removes the `booking_traveler` row, lowers `booking.number_of_travelers`, recalculates `total_amount = rate_per_night x travelers x nights`, gives the slot back to `package_schedule.available_slots` (marks a `full` departure `open` again), and removes the `traveler` row if it was only a companion with no account and no other bookings. The lead booker cannot be deleted (cancel the booking instead). If the new total is lower than the amount already paid, a refund warning is shown.
+- **Total Revenue** = sum of `payment.amount` where `payment_status = 'paid'` (failed / pending excluded).
+- **Deleting a passenger** (admin) keeps the data consistent in one transaction: removes the `booking_traveler` row, lowers `booking.number_of_travelers`, recalculates `total_amount = rate_per_night x travelers x nights`, gives the slot back to `package_schedule.available_slots` (marks a `full` departure `open` again), and removes the `traveler` row if it was only a companion with no account and no other bookings. The lead booker cannot be deleted (cancel the booking instead). If the new total is lower than the amount already paid, billing is flagged for review.
 - **Registering** reuses an existing `traveler` row with the same email (design paper, workflow step 6): a companion listed on someone's booking can claim their record by setting a password.
 - Email and mobile are required for the lead booker and optional for other travelers. An account holder's email cannot be changed from the passenger page.
 
@@ -141,7 +141,9 @@ active + slots left = bookable; active + no slots = visible as "Fully booked", n
 
 **Booking = one transaction.** The departure row is locked (`FOR UPDATE`), the package must be active, the slots are checked, then booking + booking_traveler rows + `booking_item` line + pending `payment` row are written and the slots are taken (`available_slots >= n` guard, UNSIGNED column). Any failure rolls everything back, so a failed booking never reduces inventory. Prices come from `package.rate_per_night x nights x travelers` in the database; nothing numeric from the browser is trusted. The invoice reference is `booking.booking_reference` (`HXN-` + 6 characters, UNIQUE). A single-use form token (plus redirect-after-post) prevents duplicate submissions.
 
-**Payments:** there is no payment gateway (out of scope). A new booking is `pending` with a `pending` payment row, so it does not count as revenue until its payment is marked paid. Card inputs on the checkout have no `name` attribute and are never sent to the server.
+**Duplicate booking rule:** one customer cannot create another pending or confirmed booking for the same package and departure date. A different date or a different customer is allowed, as long as slots remain. Cancelled/completed bookings do not block a new booking.
+
+**Payments:** there is no payment gateway (out of scope). A new booking is `pending` with a `pending` payment row, so it does not count as revenue until its payment is marked paid. The Director can mark a pending payment paid from the bookings list; the transaction changes the payment to `paid` and confirms the booking. When Card is selected, the checkout requires a 16-digit card number, valid MM/YY expiry and 3-4 digit CVV. Card inputs have no `name` attribute and are never sent to the server.
 
 **Deleting a package:** never booked -> really deleted (with its empty departures). Any booking history -> **archived** (`package.deleted_at` set, status inactive): hidden from customers and the default admin list, bookings/payments/passengers untouched. Use the Archived filter to Restore.
 

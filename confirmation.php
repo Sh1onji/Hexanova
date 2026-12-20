@@ -1,9 +1,4 @@
 <?php
-/**
- * Booking confirmation + invoice (feature A). Read from the database by booking reference, and only for the
- * logged-in customer who made the booking. Reached by redirect after a successful booking, so refreshing the page
- * can never submit the booking again.
- */
 require_once __DIR__ . '/includes/layout.php';
 require_once __DIR__ . '/includes/inventory.php';
 
@@ -74,6 +69,7 @@ site_header($b ? 'Booking ' . $b['booking_reference'] : 'Booking not found', ['c
             <div class="actions">
                 <button type="button" id="print-btn">&#128424; Print / Save as PDF</button>
                 <a class="button-link" href="<?= e(BASE_URL) ?>/packages.php">Book another trip</a>
+                <a class="button-link" href="<?= e(BASE_URL) ?>/customer/dashboard.php">My Account</a>
             </div>
         </div>
     </section>

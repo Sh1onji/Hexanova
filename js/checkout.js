@@ -1,5 +1,4 @@
-/* Checkout page (forms_payment.php). Everything here is DISPLAY ONLY: the live itemized summary helps the customer,
-   but the server recalculates price, nights and slots from the database when the form is submitted. */
+/* Checkout page interactions. */
 const $ = id => document.getElementById(id);
 const peso = n => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', minimumFractionDigits: 2 }).format(n);
 
@@ -74,23 +73,106 @@ if (form) {
   ['full_name', 'phone'].forEach(id => $(id).addEventListener('input', updateSummary));
   refresh();
 
-  /* payment method: card inputs are optional, never submitted (they have no name) */
+  /* Card inputs are never submitted (they have no name), but must be complete when card is selected. */
   const cardFields = $('card-fields');
-  const syncMethod = () => { cardFields.hidden = !$('m-card').checked; };
-  document.querySelectorAll('input[name="method"]').forEach(r => r.addEventListener('change', syncMethod));
-  syncMethod();
+  const cardNumber = $('card_number');
+  const expiryDate = $('expiry_date');
+  const cvv = $('cvv');
+  const cardError = $('card-error');
+  const formError = $('form-error');
 
-  $('card_number').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim(); });
-  $('expiry_date').addEventListener('input', e => {
+  const cardIsSelected = () => $('m-card').checked;
+  const syncMethod = () => {
+    const selected = cardIsSelected();
+    cardFields.hidden = !selected;
+    [cardNumber, expiryDate, cvv].forEach(input => {
+      input.required = selected;
+      if (!selected) input.setCustomValidity('');
+    });
+    if (!selected) cardError.hidden = true;
+  };
+  document.querySelectorAll('input[name="method"]').forEach(r => r.addEventListener('change', syncMethod));
+
+  function validateCard() {
+    if (!cardIsSelected()) return true;
+
+    const number = cardNumber.value.replace(/\D/g, '');
+    const expiry = expiryDate.value;
+    const cvvDigits = cvv.value.replace(/\D/g, '');
+    let message = '';
+
+    if (number.length !== 16) {
+      message = 'Enter a 16-digit card number.';
+      cardNumber.setCustomValidity(message);
+    } else {
+      cardNumber.setCustomValidity('');
+    }
+
+    const expiryMatch = expiry.match(/^(\d{2})\/(\d{2})$/);
+    if (!expiryMatch) {
+      message = message || 'Enter the card expiry in MM/YY format.';
+      expiryDate.setCustomValidity('Enter the card expiry in MM/YY format.');
+    } else {
+      const month = Number(expiryMatch[1]);
+      const year = 2000 + Number(expiryMatch[2]);
+      const now = new Date();
+      if (month < 1 || month > 12 || year < now.getFullYear() ||
+          (year === now.getFullYear() && month < now.getMonth() + 1)) {
+        message = message || 'Enter a valid, unexpired card expiry date.';
+        expiryDate.setCustomValidity('Enter a valid, unexpired card expiry date.');
+      } else {
+        expiryDate.setCustomValidity('');
+      }
+    }
+
+    if (cvvDigits.length < 3 || cvvDigits.length > 4) {
+      message = message || 'Enter a 3 or 4-digit CVV.';
+      cvv.setCustomValidity('Enter a 3 or 4-digit CVV.');
+    } else {
+      cvv.setCustomValidity('');
+    }
+
+    cardError.textContent = message;
+    cardError.hidden = message === '';
+    return message === '';
+  }
+
+  cardNumber.addEventListener('input', e => {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
+    validateCard();
+  });
+  expiryDate.addEventListener('input', e => {
     const v = e.target.value.replace(/\D/g, '').slice(0, 4);
     e.target.value = v.length > 2 ? v.slice(0, 2) + '/' + v.slice(2) : v;
+    validateCard();
   });
-  $('cvv').addEventListener('input', e => { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4); });
+  cvv.addEventListener('input', e => {
+    e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+    validateCard();
+  });
+  syncMethod();
 
   /* prevent duplicate submissions: lock the button after the first valid submit (the server token is the real guard) */
   const payBtn = $('pay-btn');
-  form.addEventListener('submit', () => { payBtn.disabled = true; payBtn.textContent = 'Saving your booking…'; });
-  window.addEventListener('pageshow', e => { if (e.persisted) { payBtn.disabled = false; payBtn.textContent = 'Confirm Booking'; } });
+  form.addEventListener('invalid', () => {
+    formError.hidden = false;
+  }, true);
+  form.addEventListener('submit', e => {
+    if (!validateCard()) {
+      e.preventDefault();
+      cardError.hidden = false;
+      (cardNumber.validationMessage ? cardNumber : expiryDate.validationMessage ? expiryDate : cvv).reportValidity();
+      return;
+    }
+    formError.hidden = true;
+    payBtn.disabled = true;
+    payBtn.textContent = 'Saving your booking…';
+  });
+  window.addEventListener('pageshow', e => {
+    if (e.persisted) {
+      window.location.replace(form.dataset.dashboardUrl);
+    }
+  });
 
   /* reviews (sample text from js/packages.js) */
   const reviews = (window.REVIEWS || {})[document.body.dataset.nation || ''];

@@ -1,12 +1,7 @@
 <?php
 require_once __DIR__ . '/config.php';
 
-/**
- * One shared PDO connection.
- * SECURITY: ATTR_EMULATE_PREPARES = false makes MySQL itself prepare every query, so user input is sent
- * separately from the SQL text and can never change the query (SQL-injection prevention).
- * RULE FOR THE TEAM: never concatenate variables into SQL. Always use ->prepare() + placeholders.
- */
+/** Shared PDO connection. */
 function db(): PDO
 {
     static $pdo = null;

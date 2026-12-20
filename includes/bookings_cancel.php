@@ -1,8 +1,4 @@
 <?php
-/**
- * Cancel a customer's own booking in one transaction.
- * Returns ['ok' => bool, 'message' => string].
- */
 function cancel_booking(int $travelerId, int $bookingId): array
 {
     $pdo = db();
@@ -34,11 +30,6 @@ function cancel_booking(int $travelerId, int $bookingId): array
             return ['ok' => false, 'message' => 'Bookings cannot be cancelled on or after the departure date.'];
         }
 
-        // Was anything paid? (decides the message shown to the customer)
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM payment WHERE booking_id = :b AND payment_status = 'paid'");
-        $stmt->execute([':b' => $bookingId]);
-        $hadPaid = (int)$stmt->fetchColumn() > 0;
-
         $pdo->prepare("UPDATE booking SET booking_status = 'cancelled' WHERE booking_id = :b")
             ->execute([':b' => $bookingId]);
 
@@ -54,11 +45,11 @@ function cancel_booking(int $travelerId, int $bookingId): array
               WHERE s.schedule_id = :s"
         )->execute([':n' => (int)$bk['number_of_travelers'], ':s' => (int)$bk['schedule_id']]);
 
-        // Paid -> refunded (excluded from revenue), pending -> failed.
+        // Cancelled bookings must not remain counted as paid revenue.
         $pdo->prepare(
             "UPDATE payment
                 SET payment_status = CASE payment_status
-                        WHEN 'paid' THEN 'refunded'
+                        WHEN 'paid' THEN 'failed'
                         WHEN 'pending' THEN 'failed'
                         ELSE payment_status END
               WHERE booking_id = :b"
@@ -66,11 +57,7 @@ function cancel_booking(int $travelerId, int $bookingId): array
 
         $pdo->commit();
 
-        $msg = 'Booking ' . $bk['booking_reference'] . ' was cancelled.';
-        if ($hadPaid) {
-            $msg .= ' Your payment is marked as refunded; the agency will arrange the refund with you.';
-        }
-        return ['ok' => true, 'message' => $msg];
+        return ['ok' => true, 'message' => 'Booking ' . $bk['booking_reference'] . ' was cancelled.'];
     } catch (Throwable $ex) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();

@@ -45,7 +45,7 @@ if (is_post()) {
     if (!in_array($form['traveler_type'], $types, true))        $errors[] = 'Choose a traveler type from the list.';
     if (!in_array($form['passenger_status'], $statuses, true))  $errors[] = 'Choose a passenger status from the list.';
 
-    // Design paper: email and mobile are required for the lead booker, optional for other travelers.
+    // Lead booker email and mobile are required.
     if ($form['email'] === '') {
         if ($p['is_lead']) $errors[] = 'The lead booker needs an email address.';
     } elseif (!valid_email($form['email'])) {

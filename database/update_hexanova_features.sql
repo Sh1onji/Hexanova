@@ -1,26 +1,6 @@
--- =====================================================================================
--- Hexanova Agency - FEATURE UPDATE (non-destructive; safe to run more than once)
---
--- Adds what the new features need to an EXISTING hexanova database:
---   * package.image_path  - which picture the package card shows (the dynamic catalog replaces
---                           the hardcoded cards that used to live in nations/*.html)
---   * package.deleted_at  - "archived" marker: a package that has booking history is never hard-deleted
---                           (that would orphan booking records); it is archived instead
---   * backfills the real card text + picture of the 28 packages from the old nation pages.
---
--- It does NOT drop, truncate or overwrite any existing rows:
---   - descriptions are replaced ONLY where they still hold the seed placeholder ("Sample description for ...")
---   - image_path is filled ONLY where it is still NULL
---   - bookings, payments, travelers, schedules and prices are not touched.
---
--- Works on MySQL 8 and MariaDB (no "ADD COLUMN IF NOT EXISTS", which MySQL does not support).
--- Run:  mysql -u root -p hexanova < database/update_hexanova_features.sql   (or phpMyAdmin / HeidiSQL -> Import)
--- Fresh install order: schema.sql, seed.sql, then this file (it only adds the card text/pictures then).
--- =====================================================================================
 USE hexanova;
 SET NAMES utf8mb4;
 
--- ---- 1) package.image_path -------------------------------------------------------------------
 SET @sql := (SELECT IF(COUNT(*) = 0,
     'ALTER TABLE `package` ADD COLUMN image_path VARCHAR(255) NULL AFTER description',
     'DO 0')
@@ -28,7 +8,6 @@ SET @sql := (SELECT IF(COUNT(*) = 0,
  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'package' AND COLUMN_NAME = 'image_path');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
--- ---- 2) package.deleted_at (archive marker) --------------------------------------------------
 SET @sql := (SELECT IF(COUNT(*) = 0,
     'ALTER TABLE `package` ADD COLUMN deleted_at DATETIME NULL AFTER package_status',
     'DO 0')
@@ -36,7 +15,6 @@ SET @sql := (SELECT IF(COUNT(*) = 0,
  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'package' AND COLUMN_NAME = 'deleted_at');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
--- ---- 3) index used by the catalog filters (active + not archived) -----------------------------
 SET @sql := (SELECT IF(COUNT(*) = 0,
     'CREATE INDEX idx_package_catalog ON `package` (package_status, deleted_at, nation_id)',
     'DO 0')
@@ -44,10 +22,6 @@ SET @sql := (SELECT IF(COUNT(*) = 0,
  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'package' AND INDEX_NAME = 'idx_package_catalog');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 
--- ---- 4) backfill: real card description + picture (taken from the old nations/*.html cards) ----
--- Prices are NOT backfilled: package.rate_per_night in the database is the single source of truth.
-
--- Mondstadt
 UPDATE `package` SET
   description = IF(description = CONCAT('Sample description for ', package_name, '.'), 'The City of Freedom, if you are a fellow traveller looking to kickstart your adventure into the heart of teyvat, we recommend you to visit this wonderful city known for its windmills, lush fields, and rolling hills.', description),
   image_path  = COALESCE(image_path, 'images/monstadt_package1.jpg')
@@ -65,7 +39,6 @@ UPDATE `package` SET
   image_path  = COALESCE(image_path, 'images/windrise.webp')
  WHERE package_name = 'Windrise' AND nation_id = (SELECT nation_id FROM nation WHERE nation_name = 'Mondstadt');
 
--- Liyue
 UPDATE `package` SET
   description = IF(description = CONCAT('Sample description for ', package_name, '.'), 'The golden heart of Teyvat''s trade. Known for its bustling commerce, trade and delicacies you can only find in this nation.a perfect location for those looking to experience the heart of trade in Teyvat.', description),
   image_path  = COALESCE(image_path, 'images/Liyue_Harbour.png')
@@ -83,7 +56,6 @@ UPDATE `package` SET
   image_path  = COALESCE(image_path, 'images/Guyun Stone Forest.webp')
  WHERE package_name = 'Guyun Stone Forest' AND nation_id = (SELECT nation_id FROM nation WHERE nation_name = 'Liyue');
 
--- Inazuma
 UPDATE `package` SET
   description = IF(description = CONCAT('Sample description for ', package_name, '.'), 'Come and stay in Hanamizaka, it is a suburb located north of the river cutting through the northern part of the city.', description),
   image_path  = COALESCE(image_path, 'images/Hanamizaka.webp')
@@ -101,7 +73,6 @@ UPDATE `package` SET
   image_path  = COALESCE(image_path, 'images/jared.jpg')
  WHERE package_name = 'Shrine Package' AND nation_id = (SELECT nation_id FROM nation WHERE nation_name = 'Inazuma');
 
--- Sumeru
 UPDATE `package` SET
   description = IF(description = CONCAT('Sample description for ', package_name, '.'), 'The scholarly center of Teyvat. Wander the halls of the Akademiya and the buzz of the Grand Bazaar.', description),
   image_path  = COALESCE(image_path, 'images/Sumeru Akademia.jpg')
@@ -119,7 +90,6 @@ UPDATE `package` SET
   image_path  = COALESCE(image_path, 'images/Aaru Village.jpg')
  WHERE package_name = 'Aaru Village' AND nation_id = (SELECT nation_id FROM nation WHERE nation_name = 'Sumeru');
 
--- Fontaine
 UPDATE `package` SET
   description = IF(description = CONCAT('Sample description for ', package_name, '.'), 'As the heart of fontaine, this city is known for its elegance and grandeur. Explore itsbeautiful architecture, interact with its locals and experience what this nation has to offer.', description),
   image_path  = COALESCE(image_path, 'images/Court of fontaine.webp')
@@ -137,7 +107,6 @@ UPDATE `package` SET
   image_path  = COALESCE(image_path, 'images/Opera epiclese.jpg')
  WHERE package_name LIKE 'Opera %picl%se' AND nation_id = (SELECT nation_id FROM nation WHERE nation_name = 'Fontaine');
 
--- Natlan
 UPDATE `package` SET
   description = IF(description = CONCAT('Sample description for ', package_name, '.'), 'The roaring heart of Natlan''s passion for competition. Take your seat among the cheering crowds as champions from across the land face off in dazzling displays of skill and courage.', description),
   image_path  = COALESCE(image_path, 'images/Stadium_of_the_Sacred_Flame.webp')
@@ -155,7 +124,6 @@ UPDATE `package` SET
   image_path  = COALESCE(image_path, 'images/Scions of the canopy.webp')
  WHERE package_name = 'Scions of the Canopy' AND nation_id = (SELECT nation_id FROM nation WHERE nation_name = 'Natlan');
 
--- Snezhnaya
 UPDATE `package` SET
   description = IF(description = CONCAT('Sample description for ', package_name, '.'), 'The capital of the frozen north, where snow-dusted streets meet bold, stately architecture. Stroll past warmly lit windows, browse local markets, and warm up with hearty stews and steaming drinks in cozy eateries.\n\nOur guides will show you the city''s best viewpoints, hidden cafés, and the traditions that keep its people cheerful through the long winters.', description),
   image_path  = COALESCE(image_path, 'images/Snezhnaya city.webp')
@@ -173,4 +141,12 @@ UPDATE `package` SET
   image_path  = COALESCE(image_path, 'images/Nod Krai.jpg')
  WHERE package_name = 'Nod Krai' AND nation_id = (SELECT nation_id FROM nation WHERE nation_name = 'Snezhnaya');
 
--- Done. Check:  SELECT package_id, package_name, image_path, package_status, deleted_at FROM `package`;
+UPDATE payment SET payment_status = 'failed' WHERE payment_status = 'refunded';
+ALTER TABLE payment
+    MODIFY payment_status ENUM('pending','paid','failed') NOT NULL DEFAULT 'pending';
+
+INSERT INTO payment (booking_id, payment_date, amount, payment_method, payment_status)
+SELECT b.booking_id, NOW(), b.total_amount, 'card', 'pending'
+  FROM booking b
+ WHERE b.booking_status = 'pending'
+   AND NOT EXISTS (SELECT 1 FROM payment p WHERE p.booking_id = b.booking_id);

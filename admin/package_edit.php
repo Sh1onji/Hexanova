@@ -1,5 +1,4 @@
 <?php
-/** Add or edit a tour package (feature C: CREATE / UPDATE, feature D: status). Admin only. ?id=N edits, no id adds. */
 require_once __DIR__ . '/../includes/layout.php';
 require_once __DIR__ . '/../includes/inventory.php';
 require_role('admin');
@@ -46,7 +45,7 @@ if (is_post()) {
     }
 }
 
-// inventory snapshot for the edit page (upcoming departures)
+
 $inv = null;
 if ($pkg) {
     $s = db()->prepare("SELECT COUNT(*) AS deps, COALESCE(SUM(GREATEST(CAST(:cap AS SIGNED) - available_slots, 0)), 0) AS occupied,

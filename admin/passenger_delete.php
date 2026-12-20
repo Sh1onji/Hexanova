@@ -9,13 +9,6 @@ csrf_check();
 $id = post_int('id');                       // booking_traveler_id
 if ($id < 1) { flash_set('error', 'Invalid passenger.'); redirect('/admin/passengers.php'); }
 
-/*
- * Design paper rule: booking.number_of_travelers must equal the number of booking_traveler rows, and
- * total_amount = rate_per_night x travelers x nights. So removing a passenger must, in ONE transaction:
- *   1) delete the booking_traveler row        2) lower number_of_travelers and recompute total_amount
- *   3) give the slot back to the departure (active bookings only)
- *   4) delete the traveler row too if it was only a companion with no account and no other bookings
- */
 $pdo = db();
 try {
     $pdo->beginTransaction();
@@ -73,7 +66,7 @@ try {
 
     $msg = 'Passenger removed. Booking now has ' . $newCount . ' traveler(s), total ' . peso($newTotal) . '.';
     if ($paidAmount > $newTotal) {
-        $msg .= ' Note: ' . peso($paidAmount) . ' was already paid, so a refund of ' . peso($paidAmount - $newTotal) . ' may be due.';
+        $msg .= ' Note: the paid amount exceeds the new booking total; billing needs review.';
     }
     flash_set('ok', $msg);
 } catch (PDOException $ex) {

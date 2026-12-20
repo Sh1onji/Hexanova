@@ -9,6 +9,7 @@ if (!is_post()) {
 }
 csrf_check();
 
-$_SESSION['flash'] = cancel_booking((int)$user['id'], (int)($_POST['booking_id'] ?? 0));
+$res = cancel_booking((int)$user['id'], (int)($_POST['booking_id'] ?? 0));
+flash_set($res['ok'] ? 'ok' : 'error', $res['message']);
 redirect('/customer/dashboard.php');
 exit;

@@ -61,7 +61,7 @@ function require_role(string $role): array
  */
 function auth_login(string $identifier, string $password, string $portal): ?string
 {
-    // Temporary lock after too many failures (session based; see README for the production note)
+    // Temporary session lock.
     if (($_SESSION['lock_until'] ?? 0) > time()) {
         $mins = (int) ceil(($_SESSION['lock_until'] - time()) / 60);
         return "Too many failed attempts. Try again in about {$mins} minute(s).";

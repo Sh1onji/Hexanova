@@ -1,8 +1,4 @@
 <?php
-/**
- * Slot inventory of ONE package: its departures with capacity / occupied / available (feature C).
- * Add a departure, close/reopen it (stops new bookings, keeps existing ones), or delete it if nobody ever booked it.
- */
 require_once __DIR__ . '/../includes/layout.php';
 require_once __DIR__ . '/../includes/inventory.php';
 require_role('admin');
