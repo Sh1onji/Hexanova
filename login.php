@@ -1,8 +1,8 @@
 <?php
 require_once __DIR__ . '/includes/layout.php';
 
-if (current_user()) {
-    redirect(current_user()['role'] === 'admin' ? '/admin/index.php' : '/customer/dashboard.php');
+if (current_user() && current_user()['role'] !== 'admin') {
+    redirect('/customer/dashboard.php');
 }
 
 $error = null;
