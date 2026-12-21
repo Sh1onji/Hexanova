@@ -1,17 +1,27 @@
 <?php
 function cancel_booking(int $travelerId, int $bookingId): array
 {
+    return cancel_booking_record($travelerId, $bookingId, true);
+}
+
+function cancel_booking_as_admin(int $bookingId): array
+{
+    return cancel_booking_record(null, $bookingId, false);
+}
+
+function cancel_booking_record(?int $travelerId, int $bookingId, bool $requireFuture): array
+{
     $pdo = db();
     try {
         $pdo->beginTransaction();
 
-        // Lock the booking and its departure row; only the lead booker's own booking matches.
+        // Lock the booking and its departure row. Customer cancellations must match the lead traveler.
         $stmt = $pdo->prepare(
             'SELECT b.booking_reference, b.number_of_travelers, b.booking_status, b.schedule_id,
                     (s.departure_date > CURDATE()) AS is_future
                FROM booking b
                JOIN package_schedule s ON s.schedule_id = b.schedule_id
-              WHERE b.booking_id = :b AND b.traveler_id = :t
+              WHERE b.booking_id = :b AND COALESCE(:t, b.traveler_id) = b.traveler_id
               FOR UPDATE'
         );
         $stmt->execute([':b' => $bookingId, ':t' => $travelerId]);
@@ -25,7 +35,7 @@ function cancel_booking(int $travelerId, int $bookingId): array
             $pdo->rollBack();
             return ['ok' => false, 'message' => 'This booking can no longer be cancelled.'];
         }
-        if (!(int)$bk['is_future']) {
+        if ($requireFuture && !(int)$bk['is_future']) {
             $pdo->rollBack();
             return ['ok' => false, 'message' => 'Bookings cannot be cancelled on or after the departure date.'];
         }

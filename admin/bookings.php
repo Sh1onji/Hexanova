@@ -111,6 +111,14 @@ page_header('Bookings', 'admin');
                         <button type="submit" class="btn btn-sm">Mark paid</button>
                     </form>
                 <?php endif; ?>
+                <?php if (in_array($r['booking_status'], ['pending', 'confirmed'], true)): ?>
+                    <form method="post" action="booking_cancel.php" class="inline"
+                          onsubmit="return confirm('Cancel booking <?= e($r['booking_reference']) ?>? This cannot be undone.');">
+                        <?= csrf_field() ?>
+                        <input type="hidden" name="booking_id" value="<?= (int) $r['booking_id'] ?>">
+                        <button type="submit" class="btn btn-sm btn-danger">Cancel</button>
+                    </form>
+                <?php endif; ?>
                 <?php if ($r['booking_status'] === 'cancelled'): ?>
                     <form method="post" action="booking_delete.php" class="inline"
                           onsubmit="return confirm('Delete cancelled booking <?= e($r['booking_reference']) ?>? This cannot be undone.');">
